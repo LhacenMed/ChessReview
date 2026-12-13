@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -27,6 +29,7 @@ import com.lhacenmed.chessreview.ui.Background
 import com.lhacenmed.chessreview.ui.BoardScreen
 import com.lhacenmed.chessreview.ui.CaptureControls
 import com.lhacenmed.chessreview.ui.ChessReviewTheme
+import com.lhacenmed.chessreview.ui.SetupScreen
 
 class MainActivity : ComponentActivity() {
 
@@ -38,10 +41,10 @@ class MainActivity : ComponentActivity() {
             ChessReviewTheme {
                 val board by app.session.state.collectAsStateWithLifecycle()
                 val settings by app.store.settings.collectAsStateWithLifecycle()
-                val known by app.analyst.known.collectAsStateWithLifecycle()
-                val failures by app.analyst.failures.collectAsStateWithLifecycle()
+                val analysis by app.analyst.analysis.collectAsStateWithLifecycle()
                 val profile by app.store.profile.collectAsStateWithLifecycle()
                 val capturing by app.capturing.collectAsStateWithLifecycle()
+                var settingUp by rememberSaveable { mutableStateOf<String?>(null) } // the FEN it started from
                 var canOverlay by remember { mutableStateOf(Settings.canDrawOverlays(this)) }
                 LifecycleResumeEffect(Unit) {
                     canOverlay = Settings.canDrawOverlays(this@MainActivity) // back from the system's settings
@@ -56,9 +59,15 @@ class MainActivity : ComponentActivity() {
                     startCapture() // the button works either way; the permission only shows its notification
                 }
 
-                Box(Modifier.fillMaxSize().background(Background)) {
+                val setupFrom = settingUp
+                if (setupFrom != null) {
+                    BackHandler { settingUp = null }
+                    SetupScreen(setupFrom, settings.bottom == 'b', { board, side ->
+                        app.session.setUp(board, side).also { if (it == null) settingUp = null }
+                    }, { settingUp = null })
+                } else Box(Modifier.fillMaxSize().background(Background)) {
                     BoardScreen(
-                        board, settings, known, failures, app.session,
+                        board, settings, analysis, app.session,
                         CaptureControls(
                             capturing = capturing,
                             canOverlay = canOverlay,
@@ -66,6 +75,7 @@ class MainActivity : ComponentActivity() {
                             start = { if (Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS) else startCapture() },
                             stop = { CaptureService.stop(this@MainActivity) },
                             allowOverlay = { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) },
+                            setUp = { settingUp = app.session.setupStart() },
                         ),
                         app.store::changeSettings,
                     )

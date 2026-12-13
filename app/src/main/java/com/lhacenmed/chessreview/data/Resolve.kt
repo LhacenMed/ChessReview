@@ -14,6 +14,7 @@ data class Capture(
     val side: Char? = null, // 'w' or 'b' if the user set the side to move
     val castling: String? = null, // null: automatic, else the rights the user set
     val enPassant: String? = null, // null: automatic, "" none, else the square the user set
+    val custom: Boolean = false, // set up by hand, not read: its squares stay put when the board turns
 )
 
 /** A capture as a position. sideAssumed: no highlighted last move told the side to move. */

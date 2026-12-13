@@ -32,10 +32,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -59,6 +65,44 @@ private val PIECES = mapOf(
 )
 private val CHECK = Color(0xFFE5675C)
 
+/** The piece images by FEN letter. */
+@Composable
+fun pieceImages(): Map<Char, ImageBitmap> = PIECES.mapValues { ImageBitmap.imageResource(it.value) }
+
+fun isLight(square: Int) = (square % 8 + square / 8) % 2 == 1
+
+/** Where `square` is drawn: its top-left corner, with squares `side` wide. */
+fun squareTopLeft(square: Int, flipped: Boolean, side: Float): Offset {
+    val col = if (flipped) 7 - square % 8 else square % 8
+    val row = if (flipped) square / 8 else 7 - square / 8
+    return Offset(col * side, row * side)
+}
+
+/** The square under `at`, or null off the board. */
+fun squareAt(at: Offset, flipped: Boolean, side: Float): Int? {
+    if (at.x < 0 || at.y < 0) return null
+    val col = (at.x / side).toInt()
+    val row = (at.y / side).toInt()
+    if (col !in 0..7 || row !in 0..7) return null
+    return if (flipped) (7 - col) + 8 * row else col + 8 * (7 - row)
+}
+
+/** Rank numbers in the top-left of the left column and file letters in the bottom-right of the bottom row, turned
+ *  with the board, each in the other square colour. */
+fun DrawScope.drawCoordinates(flipped: Boolean, side: Float, measurer: TextMeasurer) {
+    val style = TextStyle(fontSize = (side * 0.2f).toSp(), fontWeight = FontWeight.SemiBold)
+    val pad = side * 0.05f
+    for (i in 0 until 8) {
+        val leftSquare = if (flipped) 7 + 8 * i else 8 * (7 - i) // the left column, row i from the top
+        val rank = measurer.measure("${leftSquare / 8 + 1}", style)
+        drawText(rank, if (isLight(leftSquare)) DarkSquare else LightSquare, Offset(pad, i * side + pad))
+        val bottomSquare = if (flipped) 63 - i else i // the bottom row, column i from the left
+        val file = measurer.measure("${'a' + bottomSquare % 8}", style)
+        drawText(file, if (isLight(bottomSquare)) DarkSquare else LightSquare,
+            Offset((i + 1) * side - file.size.width - pad, 8 * side - file.size.height - pad / 2))
+    }
+}
+
 /**
  * The position in `fen`, with `flipped` putting black at the bottom. Pieces of the side to move are moved by tapping
  * them and then a square, or by dragging; only `legalMoves` (UCI) are played, a promotion asks for the piece first.
@@ -69,7 +113,8 @@ fun ChessBoard(
     fen: String, flipped: Boolean, marked: Set<Int>, check: Boolean, legalMoves: List<String>, arrow: String?,
     onMove: (String) -> Unit, modifier: Modifier = Modifier,
 ) {
-    val images: Map<Char, ImageBitmap> = PIECES.mapValues { ImageBitmap.imageResource(it.value) }
+    val images = pieceImages()
+    val measurer = rememberTextMeasurer()
     val board = remember(fen) { parsePlacement(fen.substringBefore(' ')) }
     val white = fen.split(' ')[1] == "w"
     var selected by remember(fen) { mutableStateOf<Int?>(null) }
@@ -91,12 +136,7 @@ fun ChessBoard(
     Canvas(
         modifier.semantics { contentDescription = description }.pointerInput(fen, flipped, legalMoves) {
             val side = size.width / 8f
-            fun squareAt(at: Offset): Int? {
-                val col = (at.x / side).toInt()
-                val row = (at.y / side).toInt()
-                if (col !in 0..7 || row !in 0..7) return null
-                return if (flipped) (7 - col) + 8 * row else col + 8 * (7 - row)
-            }
+            fun squareAt(at: Offset) = squareAt(at, flipped, side)
             awaitEachGesture {
                 val down = awaitFirstDown()
                 val square = squareAt(down.position) ?: return@awaitEachGesture
@@ -132,20 +172,17 @@ fun ChessBoard(
         },
     ) {
         val side = size.width / 8
-        fun topLeft(square: Int): Offset {
-            val col = if (flipped) 7 - square % 8 else square % 8
-            val row = if (flipped) square / 8 else 7 - square / 8
-            return Offset(col * side, row * side)
-        }
+        fun topLeft(square: Int) = squareTopLeft(square, flipped, side)
         val squareSize = Size(side, side)
         val targets = selected?.let { from -> movesFrom(from).map { (it[2] - 'a') + (it[3] - '1') * 8 }.toSet() }.orEmpty()
         for (square in 0 until 64) {
             val at = topLeft(square)
-            drawRect(if ((square % 8 + square / 8) % 2 == 1) LightSquare else DarkSquare, at, squareSize)
+            drawRect(if (isLight(square)) LightSquare else DarkSquare, at, squareSize)
             if (square in marked) drawRect(Accent.copy(alpha = 0.35f), at, squareSize)
             if (square == selected) drawRect(Accent.copy(alpha = 0.5f), at, squareSize)
             if (check && board[square] == (if (white) 'K' else 'k')) drawRect(CHECK.copy(alpha = 0.55f), at, squareSize)
         }
+        drawCoordinates(flipped, side, measurer)
         for (square in 0 until 64) {
             val piece = board[square] ?: continue
             if (square == selected && dragAt != null) continue
@@ -176,10 +213,9 @@ fun ChessBoard(
         }
         val dragged = selected?.let { board[it] }
         val at = dragAt
-        if (dragged != null && at != null) { // lifted a little above the finger, so it stays in sight
-            val big = side * 1.4f
-            drawImage(images.getValue(dragged), dstOffset = IntOffset((at.x - big / 2).roundToInt(), (at.y - big).roundToInt()),
-                dstSize = IntSize(big.roundToInt(), big.roundToInt()))
+        if (dragged != null && at != null) { // under the finger, at its own size
+            drawImage(images.getValue(dragged), dstOffset = IntOffset((at.x - side / 2).roundToInt(), (at.y - side / 2).roundToInt()),
+                dstSize = IntSize(side.roundToInt(), side.roundToInt()))
         }
     }
 

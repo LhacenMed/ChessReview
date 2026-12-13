@@ -41,9 +41,10 @@ import com.lhacenmed.chessreview.R
 import com.lhacenmed.chessreview.data.BoardState
 import com.lhacenmed.chessreview.data.Session
 import com.lhacenmed.chessreview.data.Settings
+import com.lhacenmed.chessreview.engine.Analysis
 import com.lhacenmed.chessreview.engine.LINES
 import com.lhacenmed.chessreview.engine.Line
-import com.lhacenmed.chessreview.engine.analysisKey
+import java.util.Locale
 
 /** The capture button's state and what can be asked of it. */
 class CaptureControls(
@@ -53,6 +54,7 @@ class CaptureControls(
     val start: () -> Unit,
     val stop: () -> Unit,
     val allowOverlay: () -> Unit,
+    val setUp: () -> Unit, // opens setting up a position by hand
 )
 
 private fun colorName(color: Char) = if (color == 'w') "White" else "Black"
@@ -62,17 +64,17 @@ private fun colorName(color: Char) = if (color == 'w') "White" else "Black"
 fun BoardScreen(
     board: BoardState,
     settings: Settings,
-    known: Map<String, List<Line>>,
-    failures: Map<String, String>,
+    analysis: Analysis?,
     session: Session,
     capture: CaptureControls,
     changeSettings: ((Settings) -> Settings) -> Unit,
 ) {
     val shown = board.current
-    val key = shown?.let { analysisKey(it.fen, settings.seconds) }
-    val lines = key?.let { known[it] }
+    val current = analysis?.takeIf { shown != null && it.fen == shown.fen }
+    val lines = current?.lines?.takeIf { it.isNotEmpty() }
     val flipped = settings.bottom == 'b'
-    val score = shown?.gameOver?.result ?: lines?.firstOrNull()?.score
+    // The bar keeps the last position's score until the new one's first line: it moves, never jumps to the middle.
+    val score = shown?.gameOver?.result ?: analysis?.lines?.firstOrNull()?.score
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -95,11 +97,11 @@ fun BoardScreen(
         }
 
         Moves(board, session)
-        Status(board, lines, key?.let { failures[it] })
+        Status(board, current)
         Lines(lines.takeIf { shown?.gameOver == null }, session::play)
         Corrections(board, settings, session)
         Section("Settings") {
-            Choice("Think time", listOf(1 to "1 s", 3 to "3 s", 10 to "10 s"), settings.seconds,
+            Choice("Keep thinking", listOf(10 to "10 s", 30 to "30 s", 120 to "2 min", 0 to "No limit"), settings.seconds,
                 { seconds -> changeSettings { it.copy(seconds = seconds) } })
             if (capture.learned) {
                 TextButton(onClick = { changeSettings { it.copy(learnNext = !it.learnNext) } }, Modifier.padding(top = 4.dp)) {
@@ -139,6 +141,9 @@ private fun Header(capture: CaptureControls, settings: Settings, board: BoardSta
                 },
                 fontSize = 12.sp, color = TextMuted, modifier = Modifier.padding(top = 2.dp),
             )
+        }
+        IconButton(onClick = capture.setUp) {
+            Icon(painterResource(R.drawable.ic_setup), "Set up a position", tint = TextSecondary)
         }
         when {
             !capture.canOverlay -> Button(onClick = capture.allowOverlay) { Text("Allow overlay") }
@@ -193,15 +198,14 @@ private fun Moves(board: BoardState, session: Session) {
             if (board.history.size <= 1) {
                 Text(if (board.history.isEmpty()) "" else "Tap or drag pieces to try moves", fontSize = 13.sp, color = TextMuted)
             } else {
-                val whiteFirst = board.history[0].whiteToMove
-                var number = board.history[0].fen.split(' ')[5].toInt()
                 board.history.drop(1).forEachIndexed { i, position ->
-                    val whiteMoved = (i % 2 == 0) == whiteFirst
-                    if (whiteMoved || i == 0) {
-                        Text(if (whiteMoved) "$number." else "$number…", fontSize = 13.sp, color = TextMuted,
+                    val before = board.history[i] // each move is numbered from the position it was played in
+                    val gap = position.move == null // moves that could not be worked out, between two captures
+                    if (!gap && (before.whiteToMove || i == 0 || before.move == null)) {
+                        val number = before.fen.split(' ')[5]
+                        Text(if (before.whiteToMove) "$number." else "$number…", fontSize = 13.sp, color = TextMuted,
                             modifier = Modifier.padding(start = 6.dp))
                     }
-                    if (!whiteMoved) number += 1
                     val current = board.index == i + 1
                     Text(position.san ?: "", fontSize = 14.sp, color = if (current) TextPrimary else TextSecondary,
                         modifier = Modifier.padding(start = 2.dp).clip(RoundedCornerShape(6.dp))
@@ -214,8 +218,9 @@ private fun Moves(board: BoardState, session: Session) {
 }
 
 @Composable
-private fun Status(board: BoardState, lines: List<Line>?, failure: String?) {
+private fun Status(board: BoardState, analysis: Analysis?) {
     val shown = board.current
+    val lines = analysis?.lines.orEmpty()
     Section {
         val who = shown?.let { "${if (it.whiteToMove) "White" else "Black"} to move" }
         when {
@@ -229,16 +234,32 @@ private fun Status(board: BoardState, lines: List<Line>?, failure: String?) {
                 Text("${shown.gameOver.result} by ${shown.gameOver.reason}", fontSize = 14.sp, color = TextSecondary,
                     modifier = Modifier.padding(top = 4.dp))
             }
-            !lines.isNullOrEmpty() -> {
+            lines.isNotEmpty() -> {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(lines[0].san, fontSize = 22.sp, color = TextPrimary, modifier = Modifier.weight(1f))
                     Text(lines[0].score, fontSize = 17.sp, color = Accent, fontFamily = FontFamily.Monospace)
                 }
-                Text("$who · depth ${lines[0].depth}", fontSize = 13.sp, color = TextSecondary, modifier = Modifier.padding(top = 2.dp))
+                Text("$who · depth ${analysis!!.depth}", fontSize = 13.sp, color = TextSecondary, modifier = Modifier.padding(top = 2.dp))
+                // A puzzle takes only one winning move: when others win too, its answer may be one of these.
+                val alsoWinning = lines.drop(1).filter { winning(it.score, shown.whiteToMove) }.map { it.san }
+                if (winning(lines[0].score, shown.whiteToMove) && alsoWinning.isNotEmpty()) {
+                    Text("Also winning: ${alsoWinning.joinToString(", ")}", fontSize = 13.sp, color = Accent,
+                        modifier = Modifier.padding(top = 2.dp))
+                }
+                val speed = analysis.nodesPerSecond.takeIf { it > 0 }?.let { " · ${speed(it)}" }.orEmpty()
+                Text(if (analysis.thinking) "Thinking$speed" else "Done$speed", fontSize = 12.sp, color = TextMuted,
+                    fontFamily = FontFamily.Monospace, modifier = Modifier.padding(top = 2.dp))
+                // Thin and always there, so the card keeps its height when the search ends.
+                if (analysis.thinking) {
+                    LinearProgressIndicator(Modifier.padding(top = 8.dp).fillMaxWidth().height(2.dp), color = Accent, trackColor = Raised)
+                } else {
+                    Spacer(Modifier.height(10.dp))
+                }
+                analysis.error?.let { Text(it, fontSize = 12.sp, color = TextSecondary, modifier = Modifier.padding(top = 4.dp)) }
             }
-            failure != null -> {
+            analysis?.error != null -> {
                 Text("No evaluation", fontSize = 17.sp, color = TextPrimary)
-                Text(failure, fontSize = 14.sp, color = TextSecondary, modifier = Modifier.padding(top = 4.dp))
+                Text(analysis.error, fontSize = 14.sp, color = TextSecondary, modifier = Modifier.padding(top = 4.dp))
             }
             else -> {
                 Text("Thinking", fontSize = 17.sp, color = TextPrimary)
@@ -246,9 +267,8 @@ private fun Status(board: BoardState, lines: List<Line>?, failure: String?) {
                 LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp), color = Accent, trackColor = Raised)
             }
         }
-        val resolved = board.resolved
-        if (board.index == 0 && resolved?.sideAssumed == true && shown != null) {
-            Text("${colorName(resolved.side)} to move assumed: no last move was highlighted", fontSize = 12.sp, color = TextMuted,
+        if (board.index == board.captureIndex && board.sideAssumed && shown != null) {
+            Text("${colorName(if (shown.whiteToMove) 'w' else 'b')} to move assumed: no last move was highlighted", fontSize = 12.sp, color = TextMuted,
                 modifier = Modifier.padding(top = 8.dp))
         }
     }
@@ -275,6 +295,18 @@ private fun Lines(lines: List<Line>?, play: (String) -> Unit) {
     }
 }
 
+/** Whether `score` (white's view: +2.40, #3, #-2) wins for the side to move: a mate, or two pawns or more ahead. */
+internal fun winning(score: String, whiteToMove: Boolean): Boolean {
+    val sign = if (whiteToMove) 1 else -1
+    if (score.startsWith("#")) return score.drop(1).toInt() * sign > 0
+    return (score.toDoubleOrNull() ?: return false) * sign >= 2.0
+}
+
+/** Search speed as a person reads it: 850 k nodes/s, 1.4 M nodes/s. */
+private fun speed(nodesPerSecond: Long) =
+    if (nodesPerSecond >= 1_000_000) String.format(Locale.US, "%.1f M nodes/s", nodesPerSecond / 1e6)
+    else "${nodesPerSecond / 1000} k nodes/s"
+
 private val RIGHTS = listOf('K' to "White O-O", 'Q' to "White O-O-O", 'k' to "Black O-O", 'q' to "Black O-O-O")
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -283,9 +315,13 @@ private fun Corrections(board: BoardState, settings: Settings, session: Session)
     Section("Position") {
         Choice("At the bottom", listOf('w' to "White", 'b' to "Black"), settings.bottom, session::setBottom)
         val resolved = board.resolved ?: return@Section // the start position: nothing read to correct
-        Choice("To move", listOf('w' to "White", 'b' to "Black"), resolved.side, session::setSide)
+        // The captured position as the game has it: the moves since the last capture can settle what the screen could not.
+        val captured = board.history.getOrNull(board.captureIndex)
+        Choice("To move", listOf('w' to "White", 'b' to "Black"), captured?.fen?.split(' ')?.get(1)?.first() ?: resolved.side,
+            session::setSide)
         val position = resolved.position ?: return@Section
-        val rights = position.fen.split(' ')[2].replace("-", "")
+        val fen = captured?.fen ?: position.fen
+        val rights = fen.split(' ')[2].replace("-", "")
         Text("Castling still allowed", fontSize = 14.sp, color = TextSecondary, modifier = Modifier.padding(top = 12.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((right, name) in RIGHTS) {
@@ -296,7 +332,7 @@ private fun Corrections(board: BoardState, settings: Settings, session: Session)
             }
         }
         if (position.enPassantOptions.isNotEmpty()) {
-            val passing = position.fen.split(' ')[3]
+            val passing = fen.split(' ')[3]
             Text("En passant capture on", fontSize = 14.sp, color = TextSecondary, modifier = Modifier.padding(top = 12.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = passing == "-", onClick = { session.setEnPassant("") }, label = { Text("None") })
@@ -305,7 +341,7 @@ private fun Corrections(board: BoardState, settings: Settings, session: Session)
                 }
             }
         }
-        if (board.index > 0) {
+        if (board.index != board.captureIndex) {
             Spacer(Modifier.height(8.dp))
             Text("Corrections apply to the captured position and restart the moves from it", fontSize = 12.sp, color = TextMuted)
         }

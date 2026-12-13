@@ -126,4 +126,9 @@ class PositionTest {
         assertEquals("1... c5 2. Nf3 d6", line.text)
         assertEquals(listOf("c7c5", "g1f3", "d7d6"), line.moves)
     }
+
+    @Test
+    fun turningTheBoardIsTheScreenTurnedHalfACircle() { // what keeps a hand set-up position when the bottom changes
+        for (square in 0 until 64) assertEquals(63 - screenIndexOf(square, false), screenIndexOf(square, true))
+    }
 }

@@ -6,7 +6,10 @@ import java.io.IOException
 private val WHITESPACE = Regex("\\s+")
 
 /** One line of a multi-line analysis, as Stockfish gives it: the score is from the side to move's view. */
-class EngineLine(val rank: Int, val depth: Int, val centipawns: Int?, val mate: Int?, val moves: List<String>)
+class EngineLine(
+    val rank: Int, val depth: Int, val centipawns: Int?, val mate: Int?, val moves: List<String>,
+    val nodesPerSecond: Long = 0,
+)
 
 /** A Stockfish process spoken to over UCI. One search at a time; stop() may come from any thread. */
 class Stockfish(executable: String, threads: Int, hashMb: Int) : Closeable {
@@ -25,14 +28,16 @@ class Stockfish(executable: String, threads: Int, hashMb: Int) : Closeable {
         awaitLine("readyok")
     }
 
-    /** The best `lines` moves after thinking `millis` milliseconds, or null if no longer `wanted` (checked before
-     *  starting, and after a stop() cut the search short). */
-    fun analyse(fen: String, lines: Int, millis: Long, wanted: () -> Boolean): List<EngineLine>? {
+    /**
+     * Searches `fen` for `millis` milliseconds (0: until stop()), giving `onUpdate` the best `lines` so far each time
+     * they change, best first. Returns false without searching if no longer `wanted`.
+     */
+    fun analyse(fen: String, lines: Int, millis: Long, wanted: () -> Boolean, onUpdate: (List<EngineLine>) -> Unit): Boolean {
         synchronized(guard) {
-            if (!wanted()) return null // given up before stop() could reach the search
+            if (!wanted()) return false // given up before stop() could reach the search
             send("setoption name MultiPV value $lines")
             send("position fen $fen")
-            send("go movetime $millis")
+            send(if (millis > 0) "go movetime $millis" else "go infinite")
             searching = true
         }
         val found = sortedMapOf<Int, EngineLine>()
@@ -40,12 +45,15 @@ class Stockfish(executable: String, threads: Int, hashMb: Int) : Closeable {
             while (true) {
                 val line = output.readLine() ?: throw IOException("Stockfish stopped")
                 if (line.startsWith("bestmove")) break
-                parseInfo(line)?.let { found[it.rank] = it }
+                val info = parseInfo(line) ?: continue
+                found[info.rank] = info
+                // Lower lines may still be from the last depth: one of them can repeat a move now ranked higher.
+                onUpdate(found.values.distinctBy { it.moves.first() })
             }
         } finally {
             synchronized(guard) { searching = false }
         }
-        return found.values.toList().takeIf { wanted() }
+        return true
     }
 
     fun stop() = synchronized(guard) { if (searching) send("stop") }
@@ -75,11 +83,14 @@ internal fun parseInfo(line: String): EngineLine? {
     if (words.firstOrNull() != "info" || "pv" !in words || "lowerbound" in words || "upperbound" in words) return null
     fun after(word: String) = words.indexOf(word).takeIf { it >= 0 }?.let { words.getOrNull(it + 1) }
     val score = words.indexOf("score").takeIf { it >= 0 } ?: return null
+    val moves = words.subList(words.indexOf("pv") + 1, words.size)
+    if (moves.isEmpty()) return null
     return EngineLine(
         rank = after("multipv")?.toIntOrNull() ?: 1,
         depth = after("depth")?.toIntOrNull() ?: 0,
         centipawns = words[score + 2].toIntOrNull().takeIf { words[score + 1] == "cp" },
         mate = words[score + 2].toIntOrNull().takeIf { words[score + 1] == "mate" },
-        moves = words.subList(words.indexOf("pv") + 1, words.size),
+        moves = moves,
+        nodesPerSecond = after("nps")?.toLongOrNull() ?: 0,
     )
 }

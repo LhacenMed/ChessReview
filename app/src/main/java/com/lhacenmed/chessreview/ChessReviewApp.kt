@@ -23,7 +23,7 @@ class ChessReviewApp : Application() {
         store = Store(this)
         // Android installs native files where they may be run; Stockfish is packaged as one for that reason.
         analyst = Analyst("${applicationInfo.nativeLibraryDir}/libstockfish.so") {
-            Process.setThreadPriority(Process.THREAD_PRIORITY_LOWEST) // the game and the screen always come first
+            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND) // below the game and the screen, yet not starved
         }
         session = Session(store, analyst, CoroutineScope(SupervisorJob() + Dispatchers.Default))
     }

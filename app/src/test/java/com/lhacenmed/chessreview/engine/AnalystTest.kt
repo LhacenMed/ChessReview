@@ -14,28 +14,27 @@ class AnalystTest {
     private val stockfish = listOf("/usr/bin/stockfish", "${System.getProperty("user.home")}/.local/bin/stockfish")
         .firstOrNull { File(it).canExecute() }
 
-    private fun Analyst.awaitKnown(fen: String, timeoutMs: Long): List<Line>? {
+    private fun Analyst.await(timeoutMs: Long, done: (Analysis) -> Boolean): Analysis? {
         val until = System.currentTimeMillis() + timeoutMs
         while (System.currentTimeMillis() < until) {
-            known.value[analysisKey(fen, 1)]?.let { return it }
-            Thread.sleep(20)
+            analysis.value?.takeIf(done)?.let { return it }
+            Thread.sleep(10)
         }
         return null
     }
 
     @Test
-    fun theNextPositionIsPredictedSoItIsAnsweredAtOnce() {
+    fun linesStreamInAndDeepenUntilTheTimeIsUp() {
         assumeTrue(stockfish != null)
         val analyst = Analyst(stockfish!!)
-        analyst.want(START_FEN, 1)
-        val lines = analyst.awaitKnown(START_FEN, 10_000)!!
-        assertEquals(LINES, lines.size)
-        val next = play(explore(START_FEN), lines[0].move).fen
-        assertTrue("the best move's position is predicted", analyst.awaitKnown(next, 15_000) != null)
-        val asked = System.currentTimeMillis()
-        analyst.want(next, 1)
-        assertTrue(analyst.awaitKnown(next, 50) != null)
-        assertTrue(System.currentTimeMillis() - asked < 50)
+        analyst.want(START_FEN, 2)
+        // the first request also starts Stockfish
+        val first = analyst.await(5_000) { it.fen == START_FEN && it.lines.isNotEmpty() }!!
+        assertTrue("a move before the time is up", first.thinking)
+        val last = analyst.await(8_000) { it.fen == START_FEN && !it.thinking }!!
+        assertEquals(LINES, last.lines.size)
+        assertEquals("no move twice", LINES, last.lines.map { it.move }.distinct().size)
+        assertTrue(last.depth > first.depth)
     }
 
     @Test
@@ -43,11 +42,11 @@ class AnalystTest {
         assumeTrue(stockfish != null)
         val analyst = Analyst(stockfish!!)
         val slow = "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3"
-        analyst.want(slow, 10)
-        Thread.sleep(200)
-        analyst.want(START_FEN, 1)
-        assertTrue("answered within its own think time", analyst.awaitKnown(START_FEN, 4_000) != null)
-        assertEquals(null, analyst.known.value[analysisKey(slow, 10)])
+        analyst.want(slow, 0)
+        assertTrue(analyst.await(2_000) { it.fen == slow && it.lines.isNotEmpty() } != null)
+        val next = play(explore(START_FEN), "e2e4").fen
+        analyst.want(next, 1)
+        assertTrue("answered within its own think time", analyst.await(3_000) { it.fen == next && !it.thinking } != null)
     }
 }
 

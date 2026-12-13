@@ -1,23 +1,29 @@
 package com.lhacenmed.chessreview.data
 
 import android.content.Context
+import com.lhacenmed.chessreview.chess.Explored
 import com.lhacenmed.chessreview.chess.GameMemory
+import com.lhacenmed.chessreview.chess.explore
 import com.lhacenmed.chessreview.vision.Profile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.updateAndGet
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.Executors
 
 data class Settings(
     val bottom: Char, // the colour at the bottom of the phone's board: read from its coordinates, else the user's
-    val seconds: Int, // think time per position
+    val seconds: Int, // how long to keep thinking about a position; 0: until the next one
     val learnNext: Boolean, // the next tap of the floating button learns the board instead of reading a position
 )
 
-/** The latest capture and the game memory from before it: what the board shows after a restart. */
-data class Saved(val capture: Capture, val earlier: GameMemory?)
+private const val KEPT_POSITIONS = 400 // of a game's positions, the latest kept between runs
+
+/** The latest capture and the game memory from before it: what the board shows after a restart. game: the game's
+ *  positions through the capture (empty if it is not legal); before: how many of them came before it. */
+data class Saved(val capture: Capture, val earlier: GameMemory?, val game: List<Explored> = emptyList(), val before: Int = 0)
 
 /** What the app keeps between runs, in its private files, as state the screen and the capture service share. */
 class Store(context: Context) {
@@ -30,7 +36,7 @@ class Store(context: Context) {
     val profile: StateFlow<Profile?> = _profile
     private val _settings = MutableStateFlow(Settings(
         bottom = prefs.getString("bottom", "w")!!.first(),
-        seconds = prefs.getInt("seconds", 3),
+        seconds = prefs.getInt("thinkSeconds", 30),
         learnNext = prefs.getBoolean("learnNext", false),
     ))
     val settings: StateFlow<Settings> = _settings
@@ -44,7 +50,7 @@ class Store(context: Context) {
 
     fun changeSettings(change: (Settings) -> Settings) {
         val settings = _settings.updateAndGet(change)
-        prefs.edit().putString("bottom", settings.bottom.toString()).putInt("seconds", settings.seconds)
+        prefs.edit().putString("bottom", settings.bottom.toString()).putInt("thinkSeconds", settings.seconds)
             .putBoolean("learnNext", settings.learnNext).apply()
     }
 
@@ -56,8 +62,14 @@ class Store(context: Context) {
             .put("side", saved.capture.side?.toString() ?: JSONObject.NULL)
             .put("castling", saved.capture.castling ?: JSONObject.NULL)
             .put("enPassant", saved.capture.enPassant ?: JSONObject.NULL)
+            .put("custom", saved.capture.custom)
             .put("earlierBoard", saved.earlier?.board ?: JSONObject.NULL)
             .put("earlierLost", saved.earlier?.lostCastling ?: JSONObject.NULL)
+            .put("game", JSONArray(saved.game.takeLast(KEPT_POSITIONS).map { position ->
+                JSONObject().put("fen", position.fen).put("move", position.move ?: JSONObject.NULL)
+                    .put("san", position.san ?: JSONObject.NULL).put("marked", JSONArray(position.marked.toList()))
+            }))
+            .put("before", (saved.before - maxOf(0, saved.game.size - KEPT_POSITIONS)).coerceAtLeast(0))
         writer.execute {
             val partial = File(captureFile.path + ".part")
             partial.writeText(json.toString())
@@ -76,7 +88,16 @@ class Store(context: Context) {
             side = text("side")?.first(),
             castling = text("castling"),
             enPassant = text("enPassant"),
+            custom = json.optBoolean("custom", false),
         )
-        return Saved(capture, text("earlierBoard")?.let { GameMemory(it, text("earlierLost") ?: "") })
+        val positions = json.optJSONArray("game") ?: JSONArray()
+        val game = (0 until positions.length()).map { i ->
+            val position = positions.getJSONObject(i)
+            val marked = position.getJSONArray("marked")
+            fun field(key: String) = if (position.isNull(key)) null else position.getString(key)
+            explore(position.getString("fen"), field("move"), field("san"), (0 until marked.length()).map { marked.getInt(it) }.toSet())
+        }
+        return Saved(capture, text("earlierBoard")?.let { GameMemory(it, text("earlierLost") ?: "") }, game,
+            json.optInt("before", 0))
     }
 }
