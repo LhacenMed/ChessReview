@@ -17,6 +17,8 @@ data class Settings(
     val bottom: Char, // the colour at the bottom of the phone's board: read from its coordinates, else the user's
     val seconds: Int, // how long to keep thinking about a position; 0: until the next one
     val learnNext: Boolean, // the next tap of the floating button learns the board instead of reading a position
+    val power: Int = 2, // Stockfish's threads: 1 light, 2 balanced, 0 full (see threadsFor)
+    val engineOn: Boolean = true, // off: no analysis until turned back on
 )
 
 private const val KEPT_POSITIONS = 400 // of a game's positions, the latest kept between runs
@@ -38,6 +40,8 @@ class Store(context: Context) {
         bottom = prefs.getString("bottom", "w")!!.first(),
         seconds = prefs.getInt("thinkSeconds", 30),
         learnNext = prefs.getBoolean("learnNext", false),
+        power = prefs.getInt("power", 2),
+        engineOn = prefs.getBoolean("engineOn", true),
     ))
     val settings: StateFlow<Settings> = _settings
     val saved: Saved? = runCatching { loadSaved() }.getOrNull()
@@ -51,7 +55,8 @@ class Store(context: Context) {
     fun changeSettings(change: (Settings) -> Settings) {
         val settings = _settings.updateAndGet(change)
         prefs.edit().putString("bottom", settings.bottom.toString()).putInt("thinkSeconds", settings.seconds)
-            .putBoolean("learnNext", settings.learnNext).apply()
+            .putBoolean("learnNext", settings.learnNext).putInt("power", settings.power)
+            .putBoolean("engineOn", settings.engineOn).apply()
     }
 
     fun save(saved: Saved) {

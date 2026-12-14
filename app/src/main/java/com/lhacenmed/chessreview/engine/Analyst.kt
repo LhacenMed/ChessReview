@@ -5,6 +5,7 @@ import com.github.bhlangonijr.chesslib.move.Move
 import com.github.bhlangonijr.chesslib.move.MoveList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import java.util.Locale
 import kotlin.concurrent.thread
 
@@ -26,11 +27,12 @@ data class Analysis(
 }
 
 const val LINES = 3
-private val THREADS = maxOf(1, Runtime.getRuntime().availableProcessors() / 2) // the other cores stay the phone's
+/** Stockfish's threads for an engine power: 1 light, 2 balanced, 0 full (half the cores; the rest stay the phone's). */
+fun threadsFor(power: Int) = if (power > 0) power else maxOf(2, Runtime.getRuntime().availableProcessors() / 2)
 private const val HASH_MB = 64
 private const val UPDATE_MS = 150L // the screen is told at most this often while it thinks
 
-private class Job(val fen: String, val millis: Long, val generation: Int)
+private class Job(val fen: String, val millis: Long, val threads: Int, val generation: Int)
 
 /** lowerPriority runs first on the engine thread: the Stockfish process it starts inherits its priority. */
 class Analyst(private val executable: String, private val lowerPriority: () -> Unit = {}) {
@@ -44,16 +46,26 @@ class Analyst(private val executable: String, private val lowerPriority: () -> U
     /** The latest position asked for and what is known of it. The previous one's stays until the first line arrives. */
     val analysis: StateFlow<Analysis?> = _analysis
 
-    /** Analyse `fen` for `seconds` (0: until the next request), stopping whatever was being analysed. */
-    fun want(fen: String, seconds: Int) {
+    /** Analyse `fen` for `seconds` (0: until the next request) on `threads`, stopping whatever was being analysed. */
+    fun want(fen: String, seconds: Int, threads: Int) {
         synchronized(lock) {
             if (!started) {
                 started = true
                 thread(isDaemon = true, name = "stockfish") { lowerPriority(); serve() }
             }
             generation += 1
-            job = Job(fen, seconds * 1000L, generation)
+            job = Job(fen, seconds * 1000L, threads, generation)
             lock.notifyAll()
+        }
+        engine?.stop()
+    }
+
+    /** Stops thinking, keeping what was found so far on screen. */
+    fun stop() {
+        synchronized(lock) {
+            generation += 1
+            job = null
+            _analysis.update { it?.copy(thinking = false) } // with the lock: no line still on its way can undo it
         }
         engine?.stop()
     }
@@ -68,10 +80,10 @@ class Analyst(private val executable: String, private val lowerPriority: () -> U
             var last = Analysis(next.fen, thinking = true)
             var told = 0L
             // The previous position's lines stay on screen (and in the eval bar) until this one's first arrive.
-            fun tell(analysis: Analysis) { if (wanted()) _analysis.value = analysis }
+            fun tell(analysis: Analysis) = synchronized(lock) { if (wanted()) _analysis.value = analysis }
             try {
-                val stockfish = engine ?: Stockfish(executable, THREADS, HASH_MB).also { engine = it }
-                stockfish.analyse(next.fen, LINES, next.millis, wanted) { found ->
+                val stockfish = engine ?: Stockfish(executable, next.threads, HASH_MB).also { engine = it }
+                stockfish.analyse(next.fen, LINES, next.millis, next.threads, wanted) { found ->
                     last = Analysis(next.fen, describe(next.fen, found), found.first().nodesPerSecond)
                     val now = System.currentTimeMillis()
                     if (now - told >= UPDATE_MS) { told = now; tell(last) }

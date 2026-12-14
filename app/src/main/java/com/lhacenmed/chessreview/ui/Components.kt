@@ -1,6 +1,7 @@
 package com.lhacenmed.chessreview.ui
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -39,22 +40,37 @@ fun Section(title: String? = null, modifier: Modifier = Modifier, content: @Comp
     }
 }
 
-/** A label with a choice of a few options beside it. */
+/** A label with a choice of a few options beside it, or under it where the screen is too narrow for both. */
 @Composable
 fun <T> Choice(label: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, enabled: Boolean = true) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, color = TextSecondary, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        SingleChoiceSegmentedButtonRow(Modifier.width((options.size * 80).dp)) {
-            options.forEachIndexed { index, (value, name) ->
-                SegmentedButton(
-                    selected = value == selected,
-                    onClick = { onSelect(value) },
-                    enabled = enabled,
-                    shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                    icon = {},
-                    label = { Text(name, fontSize = 13.sp) },
-                )
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        val buttons = (options.size * 80).dp
+        if (maxWidth - buttons >= 120.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, color = TextSecondary, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                Options(options, selected, onSelect, enabled, Modifier.width(buttons))
             }
+        } else {
+            Column {
+                Text(label, color = TextSecondary, fontSize = 14.sp, modifier = Modifier.padding(bottom = 6.dp))
+                Options(options, selected, onSelect, enabled, Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+@Composable
+private fun <T> Options(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, enabled: Boolean, modifier: Modifier) {
+    SingleChoiceSegmentedButtonRow(modifier) {
+        options.forEachIndexed { index, (value, name) ->
+            SegmentedButton(
+                selected = value == selected,
+                onClick = { onSelect(value) },
+                enabled = enabled,
+                shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                icon = {},
+                label = { Text(name, fontSize = 13.sp) },
+            )
         }
     }
 }

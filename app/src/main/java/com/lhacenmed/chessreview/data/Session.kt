@@ -11,6 +11,7 @@ import com.lhacenmed.chessreview.chess.placement
 import com.lhacenmed.chessreview.chess.play
 import com.lhacenmed.chessreview.chess.screenIndexOf
 import com.lhacenmed.chessreview.engine.Analyst
+import com.lhacenmed.chessreview.engine.threadsFor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,8 +48,18 @@ class Session(private val store: Store, private val analyst: Analyst, private va
     private val _state = MutableStateFlow(restored(store.saved))
     val state: StateFlow<BoardState> = _state
 
+    @Volatile private var visible = false // the engine only thinks while the app is on screen
+
     init {
-        scope.launch { store.settings.map { it.seconds }.distinctUntilChanged().collect { analyse() } }
+        scope.launch {
+            store.settings.map { Triple(it.seconds, it.power, it.engineOn) }.distinctUntilChanged().collect { analyse() }
+        }
+    }
+
+    /** The app came on screen, or left it: thinking about a board nobody sees only heats the phone. */
+    fun setVisible(onScreen: Boolean) {
+        visible = onScreen
+        analyse()
     }
 
     /** A new reading from the floating button: it replaces the board, its coordinates set the colour at the bottom. */
@@ -178,7 +189,9 @@ class Session(private val store: Store, private val analyst: Analyst, private va
     }
 
     private fun analyse() {
-        val position = _state.value.current?.takeIf { it.gameOver == null } ?: return
-        analyst.want(position.fen, store.settings.value.seconds)
+        val settings = store.settings.value
+        val position = _state.value.current?.takeIf { it.gameOver == null }
+        if (position == null || !settings.engineOn || !visible) return analyst.stop()
+        analyst.want(position.fen, settings.seconds, threadsFor(settings.power))
     }
 }

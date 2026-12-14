@@ -97,12 +97,16 @@ fun BoardScreen(
         }
 
         Moves(board, session)
-        Status(board, current)
+        Status(board, current, settings.engineOn) { changeSettings { it.copy(engineOn = !it.engineOn) } }
         Lines(lines.takeIf { shown?.gameOver == null }, session::play)
         Corrections(board, settings, session)
         Section("Settings") {
             Choice("Keep thinking", listOf(10 to "10 s", 30 to "30 s", 120 to "2 min", 0 to "No limit"), settings.seconds,
                 { seconds -> changeSettings { it.copy(seconds = seconds) } })
+            Choice("Engine power", listOf(1 to "Light", 2 to "Balanced", 0 to "Full"), settings.power,
+                { power -> changeSettings { it.copy(power = power) } })
+            Text("More power thinks deeper and warms the phone more. The engine only runs while this app is open",
+                fontSize = 12.sp, color = TextMuted, modifier = Modifier.padding(top = 4.dp))
             if (capture.learned) {
                 TextButton(onClick = { changeSettings { it.copy(learnNext = !it.learnNext) } }, Modifier.padding(top = 4.dp)) {
                     Text(if (settings.learnNext) "Cancel learning the board" else "Learn the board again")
@@ -218,7 +222,7 @@ private fun Moves(board: BoardState, session: Session) {
 }
 
 @Composable
-private fun Status(board: BoardState, analysis: Analysis?) {
+private fun Status(board: BoardState, analysis: Analysis?, engineOn: Boolean, toggleEngine: () -> Unit) {
     val shown = board.current
     val lines = analysis?.lines.orEmpty()
     Section {
@@ -247,8 +251,12 @@ private fun Status(board: BoardState, analysis: Analysis?) {
                         modifier = Modifier.padding(top = 2.dp))
                 }
                 val speed = analysis.nodesPerSecond.takeIf { it > 0 }?.let { " · ${speed(it)}" }.orEmpty()
-                Text(if (analysis.thinking) "Thinking$speed" else "Done$speed", fontSize = 12.sp, color = TextMuted,
-                    fontFamily = FontFamily.Monospace, modifier = Modifier.padding(top = 2.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val state = when { analysis.thinking -> "Thinking"; !engineOn -> "Paused"; else -> "Done" }
+                    Text("$state$speed", fontSize = 12.sp, color = TextMuted, fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.weight(1f))
+                    EngineButton(engineOn, toggleEngine)
+                }
                 // Thin and always there, so the card keeps its height when the search ends.
                 if (analysis.thinking) {
                     LinearProgressIndicator(Modifier.padding(top = 8.dp).fillMaxWidth().height(2.dp), color = Accent, trackColor = Raised)
@@ -260,6 +268,16 @@ private fun Status(board: BoardState, analysis: Analysis?) {
             analysis?.error != null -> {
                 Text("No evaluation", fontSize = 17.sp, color = TextPrimary)
                 Text(analysis.error, fontSize = 14.sp, color = TextSecondary, modifier = Modifier.padding(top = 4.dp))
+            }
+            !engineOn -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Engine paused", fontSize = 17.sp, color = TextPrimary)
+                        Text("$who · tap play to analyse", fontSize = 14.sp, color = TextSecondary,
+                            modifier = Modifier.padding(top = 4.dp))
+                    }
+                    EngineButton(false, toggleEngine)
+                }
             }
             else -> {
                 Text("Thinking", fontSize = 17.sp, color = TextPrimary)
@@ -292,6 +310,15 @@ private fun Lines(lines: List<Line>?, play: (String) -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** Pauses the engine while it is on, starts it while it is off. */
+@Composable
+private fun EngineButton(on: Boolean, toggle: () -> Unit) {
+    IconButton(onClick = toggle) {
+        Icon(painterResource(if (on) R.drawable.ic_pause else R.drawable.ic_play),
+            if (on) "Pause the engine" else "Start the engine", tint = if (on) TextSecondary else Accent)
     }
 }
 

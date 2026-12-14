@@ -33,6 +33,16 @@ import com.lhacenmed.chessreview.ui.SetupScreen
 
 class MainActivity : ComponentActivity() {
 
+    override fun onStart() {
+        super.onStart()
+        app.session.setVisible(true)
+    }
+
+    override fun onStop() {
+        app.session.setVisible(false) // playing in the chess app: the engine waits until the app is opened again
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
