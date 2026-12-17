@@ -3,6 +3,9 @@ package com.lhacenmed.chessreview.engine
 import com.github.bhlangonijr.chesslib.Side
 import com.github.bhlangonijr.chesslib.move.Move
 import com.github.bhlangonijr.chesslib.move.MoveList
+import com.lhacenmed.chessreview.chess.Explored
+import com.lhacenmed.chessreview.review.PositionEval
+import com.lhacenmed.chessreview.review.positionEval
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -22,20 +25,25 @@ data class Analysis(
     val nodesPerSecond: Long = 0,
     val thinking: Boolean = true,
     val error: String? = null,
+    val eval: PositionEval? = null, // the same lines as numbers, to judge moves by
 ) {
     val depth get() = lines.firstOrNull()?.depth ?: 0
 }
 
-const val LINES = 3
+const val LINES = 2
 /** Stockfish's threads for an engine power: 1 light, 2 balanced, 0 full (half the cores; the rest stay the phone's). */
 fun threadsFor(power: Int) = if (power > 0) power else maxOf(2, Runtime.getRuntime().availableProcessors() / 2)
 private const val HASH_MB = 64
 private const val UPDATE_MS = 150L // the screen is told at most this often while it thinks
 
-private class Job(val fen: String, val millis: Long, val threads: Int, val generation: Int)
+private const val BEFORE = "depth 12" // enough to judge the move that led away from a position
 
-/** lowerPriority runs first on the engine thread: the Stockfish process it starts inherits its priority. */
-class Analyst(private val executable: String, private val lowerPriority: () -> Unit = {}) {
+private class Job(val position: Explored, val limit: String, val threads: Int, val before: Explored?, val generation: Int)
+
+/** lowerPriority runs first on the engine thread: the Stockfish process it starts inherits its priority.
+ *  evaluated is told, on that thread, of every position looked at. */
+class Analyst(private val executable: String, private val network: String, private val lowerPriority: () -> Unit = {}) {
+    @Volatile var evaluated: (fen: String, PositionEval) -> Unit = { _, _ -> }
     private val lock = Object() // guards job and generation; the engine thread waits on it for work
     private var job: Job? = null
     @Volatile private var generation = 0 // the newest request's number
@@ -46,15 +54,16 @@ class Analyst(private val executable: String, private val lowerPriority: () -> U
     /** The latest position asked for and what is known of it. The previous one's stays until the first line arrives. */
     val analysis: StateFlow<Analysis?> = _analysis
 
-    /** Analyse `fen` for `seconds` (0: until the next request) on `threads`, stopping whatever was being analysed. */
-    fun want(fen: String, seconds: Int, threads: Int) {
+    /** Analyse `position` for `seconds` (0: until the next request) on `threads`, stopping whatever was being analysed.
+     *  before: the position the last move was played in, if it was never looked at: it gets a short look first. */
+    fun want(position: Explored, seconds: Int, threads: Int, before: Explored? = null) {
         synchronized(lock) {
             if (!started) {
                 started = true
                 thread(isDaemon = true, name = "stockfish") { lowerPriority(); serve() }
             }
             generation += 1
-            job = Job(fen, seconds * 1000L, threads, generation)
+            job = Job(position, if (seconds > 0) "movetime ${seconds * 1000L}" else "infinite", threads, before, generation)
             lock.notifyAll()
         }
         engine?.stop()
@@ -77,17 +86,25 @@ class Analyst(private val executable: String, private val lowerPriority: () -> U
                 job!!.also { job = null }
             }
             val wanted = { next.generation == generation }
-            var last = Analysis(next.fen, thinking = true)
+            val fen = next.position.fen
+            var last = Analysis(fen, thinking = true)
             var told = 0L
             // The previous position's lines stay on screen (and in the eval bar) until this one's first arrive.
             fun tell(analysis: Analysis) = synchronized(lock) { if (wanted()) _analysis.value = analysis }
             try {
-                val stockfish = engine ?: Stockfish(executable, next.threads, HASH_MB).also { engine = it }
-                stockfish.analyse(next.fen, LINES, next.millis, next.threads, wanted) { found ->
-                    last = Analysis(next.fen, describe(next.fen, found), found.first().nodesPerSecond)
-                    val now = System.currentTimeMillis()
-                    if (now - told >= UPDATE_MS) { told = now; tell(last) }
+                val stockfish = engine ?: Stockfish(executable, network, next.threads, HASH_MB).also { engine = it }
+                next.before?.let { before ->
+                    var found = emptyList<EngineLine>()
+                    stockfish.analyse(before.setup, LINES, BEFORE, next.threads, wanted) { found = it }
+                    if (found.isNotEmpty()) evaluated(before.fen, positionEval(before.fen, found))
                 }
+                stockfish.analyse(next.position.setup, LINES, next.limit, next.threads, wanted) { found ->
+                    val eval = positionEval(fen, found)
+                    last = Analysis(fen, describe(fen, found), found.first().nodesPerSecond, eval = eval)
+                    val now = System.currentTimeMillis()
+                    if (now - told >= UPDATE_MS) { told = now; tell(last); evaluated(fen, eval) }
+                }
+                last.eval?.let { evaluated(fen, it) }
                 tell(last.copy(thinking = false))
             } catch (error: Exception) { // an engine line that cannot be read fails this position, not the app
                 engine?.close()
@@ -103,7 +120,7 @@ fun describe(fen: String, found: List<EngineLine>): List<Line> {
     val whiteToMove = fen.split(' ')[1] == "w"
     val fullMove = fen.split(' ')[5].toInt()
     return found.filter { it.moves.isNotEmpty() }.map { line ->
-        val moves = line.moves.take(12)
+        val moves = line.moves
         val list = MoveList(fen)
         moves.forEachIndexed { ply, uci ->
             list += Move(uci, if (whiteToMove == (ply % 2 == 0)) Side.WHITE else Side.BLACK)

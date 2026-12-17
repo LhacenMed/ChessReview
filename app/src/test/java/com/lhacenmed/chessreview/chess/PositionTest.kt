@@ -117,6 +117,33 @@ class PositionTest {
         assertEquals(true, mated.check)
     }
 
+    private fun line(start: String, moves: String) = moves.split(' ').fold(explore(start)) { at, uci -> play(at, uci) }
+
+    @Test
+    fun drawsEndTheGameAsOnChessCom() {
+        val there = "g1f3 g8f6 f3g1 f6g8"
+        assertNull(line(START_FEN, there).gameOver)
+        val third = line(START_FEN, "$there $there") // the start itself was the first time
+        assertEquals(GameOver("1/2-1/2", "repetition"), third.gameOver)
+        assertEquals("fen $START_FEN moves $there $there", third.setup)
+        // White may castle the first time and no longer the others: not the same position.
+        val castling = "4k3/8/8/8/8/8/8/R3K3 w Q - 0 1"
+        assertNull(line(castling, "a1b1 e8d8 b1a1 d8e8 a1b1 e8d8 b1a1 d8e8").gameOver)
+        assertEquals("the 50-move rule", line("4k3/8/8/8/8/8/8/R3K3 w - - 99 80", "a1b1").gameOver?.reason)
+        assertEquals("checkmate", line("6k1/5ppp/8/8/8/8/8/K3R3 w - - 99 80", "e1e8").gameOver?.reason)
+        fun dead(pieces: String) = explore("$pieces w - - 0 1").gameOver != null
+        assertEquals(listOf(true, true, true, false, false), listOf("4k3/8/8/8/8/8/8/4K3", "4k1n1/8/8/8/8/8/8/2B1K3",
+            "4k3/8/8/8/8/8/8/1N2K1N1", "4k1n1/8/8/8/8/8/8/1N2K1N1", "4k3/7p/8/8/8/8/8/4K3").map(::dead))
+        assertEquals(false, dead("kn6/8/1K6/8/4B3/8/8/8")) // a knight and a bishop, but mate in one
+    }
+
+    @Test
+    fun aGameThatWentOnWasNotDrawnThere() {
+        val game = parsePgn("1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6 4. Ng1 Ng8 5. e4 *")
+        assertNull(game.positions[8].gameOver)
+        assertEquals("e4", game.positions.last().san)
+    }
+
     @Test
     fun engineLinesBecomeSanFromWhitesView() {
         val fen = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"

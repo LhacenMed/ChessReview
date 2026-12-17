@@ -12,8 +12,8 @@ class EngineLine(
     val bound: Boolean = false, // the score is only a bound, still being searched
 )
 
-/** A Stockfish process spoken to over UCI. One search at a time; stop() may come from any thread. */
-class Stockfish(executable: String, private var threads: Int, hashMb: Int) : Closeable {
+/** A Stockfish process spoken to over UCI. network: where the one it judges with is, see [EngineNetwork]. One search at a time; stop() may come from any thread. */
+class Stockfish(executable: String, network: String, private var threads: Int, hashMb: Int) : Closeable {
     private val process = ProcessBuilder(executable).redirectErrorStream(true).start()
     private val input = process.outputStream.bufferedWriter()
     private val output = process.inputStream.bufferedReader()
@@ -23,6 +23,7 @@ class Stockfish(executable: String, private var threads: Int, hashMb: Int) : Clo
     init {
         send("uci")
         awaitLine("uciok")
+        send("setoption name EvalFile value $network")
         send("setoption name Threads value $threads")
         send("setoption name Hash value $hashMb")
         send("isready")
@@ -30,10 +31,10 @@ class Stockfish(executable: String, private var threads: Int, hashMb: Int) : Clo
     }
 
     /**
-     * Searches `fen` for `millis` milliseconds (0: until stop()), giving `onUpdate` the best `lines` so far each time
-     * they change, best first. Returns false without searching if no longer `wanted`.
+     * Searches `position` ("fen ... moves ...") as far as `limit` says ("movetime 3000", "nodes 200000", "infinite": until stop()), giving
+     * `onUpdate` the best `lines` so far each time they change, best first. Returns false without searching if no longer `wanted`.
      */
-    fun analyse(fen: String, lines: Int, millis: Long, threads: Int, wanted: () -> Boolean,
+    fun analyse(position: String, lines: Int, limit: String, threads: Int, wanted: () -> Boolean,
                 onUpdate: (List<EngineLine>) -> Unit): Boolean {
         synchronized(guard) {
             if (!wanted()) return false // given up before stop() could reach the search
@@ -42,8 +43,8 @@ class Stockfish(executable: String, private var threads: Int, hashMb: Int) : Clo
                 this.threads = threads
             }
             send("setoption name MultiPV value $lines")
-            send("position fen $fen")
-            send(if (millis > 0) "go movetime $millis" else "go infinite")
+            send("position $position")
+            send("go $limit")
             searching = true
         }
         val found = sortedMapOf<Int, EngineLine>() // exact lines, newest of each rank

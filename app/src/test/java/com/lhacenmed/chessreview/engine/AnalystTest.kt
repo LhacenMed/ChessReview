@@ -26,8 +26,8 @@ class AnalystTest {
     @Test
     fun linesStreamInAndDeepenUntilTheTimeIsUp() {
         assumeTrue(stockfish != null)
-        val analyst = Analyst(stockfish!!)
-        analyst.want(START_FEN, 2, 2)
+        val analyst = Analyst(stockfish!!, network = "")
+        analyst.want(explore(START_FEN), 2, 2)
         // the first request also starts Stockfish
         val first = analyst.await(5_000) { it.fen == START_FEN && it.lines.isNotEmpty() }!!
         assertTrue("a move before the time is up", first.thinking)
@@ -40,13 +40,13 @@ class AnalystTest {
     @Test
     fun aNewRequestStopsTheOldOne() {
         assumeTrue(stockfish != null)
-        val analyst = Analyst(stockfish!!)
+        val analyst = Analyst(stockfish!!, network = "")
         val slow = "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3"
-        analyst.want(slow, 0, 2)
+        analyst.want(explore(slow), 0, 2)
         assertTrue(analyst.await(2_000) { it.fen == slow && it.lines.isNotEmpty() } != null)
-        val next = play(explore(START_FEN), "e2e4").fen
+        val next = play(explore(START_FEN), "e2e4")
         analyst.want(next, 1, 2)
-        assertTrue("answered within its own think time", analyst.await(3_000) { it.fen == next && !it.thinking } != null)
+        assertTrue("answered within its own think time", analyst.await(3_000) { it.fen == next.fen && !it.thinking } != null)
     }
 }
 
@@ -57,8 +57,8 @@ class StopTest {
     @Test
     fun aStopEndsTheSearchAndKeepsItsLines() {
         assumeTrue(stockfish != null)
-        val analyst = Analyst(stockfish!!)
-        analyst.want(START_FEN, 0, 1)
+        val analyst = Analyst(stockfish!!, network = "")
+        analyst.want(explore(START_FEN), 0, 1)
         val until = System.currentTimeMillis() + 5_000
         while (analyst.analysis.value?.lines.isNullOrEmpty() && System.currentTimeMillis() < until) Thread.sleep(10)
         analyst.stop()

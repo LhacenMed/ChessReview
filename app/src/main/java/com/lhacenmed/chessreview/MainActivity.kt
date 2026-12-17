@@ -1,13 +1,16 @@
 package com.lhacenmed.chessreview
 
 import android.Manifest
+import android.app.UiModeManager
 import android.content.Intent
+import android.graphics.Color.TRANSPARENT
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -15,82 +18,231 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lhacenmed.chessreview.capture.CaptureService
-import com.lhacenmed.chessreview.ui.Background
-import com.lhacenmed.chessreview.ui.BoardScreen
+import com.lhacenmed.chessreview.chess.Explored
+import com.lhacenmed.chessreview.chess.Tree
+import com.lhacenmed.chessreview.data.OpenGame
+import com.lhacenmed.chessreview.sound.Voice
+import com.lhacenmed.chessreview.ui.AnalysisActions
+import com.lhacenmed.chessreview.ui.AnalysisScreen
+import com.lhacenmed.chessreview.ui.Backdrop
+import com.lhacenmed.chessreview.ui.LocalCoach
+import com.lhacenmed.chessreview.ui.LocalNetwork
+import com.lhacenmed.chessreview.ui.coachPicture
+import com.lhacenmed.chessreview.ui.isDark
+import com.lhacenmed.chessreview.ui.TabItem
 import com.lhacenmed.chessreview.ui.CaptureControls
 import com.lhacenmed.chessreview.ui.ChessReviewTheme
+import com.lhacenmed.chessreview.ui.GameScreen
+import com.lhacenmed.chessreview.ui.GamesScreen
+import com.lhacenmed.chessreview.ui.Nav
+import com.lhacenmed.chessreview.ui.Places
+import com.lhacenmed.chessreview.ui.ReviewActions
+import com.lhacenmed.chessreview.ui.ReviewScreen
+import com.lhacenmed.chessreview.ui.Screen
+import com.lhacenmed.chessreview.ui.SettingsHome
+import com.lhacenmed.chessreview.ui.SettingsPage
+import com.lhacenmed.chessreview.ui.SettingsScreen
 import com.lhacenmed.chessreview.ui.SetupScreen
+import com.lhacenmed.chessreview.ui.TopBar
+import com.lhacenmed.chessreview.ui.palette
+import com.lhacenmed.chessreview.ui.readPictures
+import com.lhacenmed.chessreview.ui.rememberNav
+import com.lhacenmed.chessreview.data.Settings as AppSettings
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+
+private const val OPENING = 500L // milliseconds, at most
 
 class MainActivity : ComponentActivity() {
 
-    override fun onStart() {
-        super.onStart()
-        app.session.setVisible(true)
-    }
-
-    override fun onStop() {
-        app.session.setVisible(false) // playing in the chess app: the engine waits until the app is opened again
-        super.onStop()
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val app = app
+        // The system's opening screen stays until what the phone has of the profile can be shown, rather than an empty page.
+        runBlocking { withTimeoutOrNull(OPENING) { app.library.opened.join(); readPictures(app.library.knownPictures(), cacheDir) } }
         setContent {
-            ChessReviewTheme {
-                val board by app.session.state.collectAsStateWithLifecycle()
-                val settings by app.store.settings.collectAsStateWithLifecycle()
-                val analysis by app.analyst.analysis.collectAsStateWithLifecycle()
-                val profile by app.store.profile.collectAsStateWithLifecycle()
-                val capturing by app.capturing.collectAsStateWithLifecycle()
-                var settingUp by rememberSaveable { mutableStateOf<String?>(null) } // the FEN it started from
-                var canOverlay by remember { mutableStateOf(Settings.canDrawOverlays(this)) }
-                LifecycleResumeEffect(Unit) {
-                    canOverlay = Settings.canDrawOverlays(this@MainActivity) // back from the system's settings
-                    onPauseOrDispose {}
-                }
-
-                val projection = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-                    result.data?.takeIf { result.resultCode == RESULT_OK }?.let { CaptureService.start(this, result.resultCode, it) }
-                }
-                val startCapture = { projection.launch(getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent()) }
-                val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-                    startCapture() // the button works either way; the permission only shows its notification
-                }
-
-                val setupFrom = settingUp
-                if (setupFrom != null) {
-                    BackHandler { settingUp = null }
-                    SetupScreen(setupFrom, settings.bottom == 'b', { board, side ->
-                        app.session.setUp(board, side).also { if (it == null) settingUp = null }
-                    }, { settingUp = null })
-                } else Box(Modifier.fillMaxSize().background(Background)) {
-                    BoardScreen(
-                        board, settings, analysis, app.session,
-                        CaptureControls(
-                            capturing = capturing,
-                            canOverlay = canOverlay,
-                            learned = profile != null,
-                            start = { if (Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS) else startCapture() },
-                            stop = { CaptureService.stop(this@MainActivity) },
-                            allowOverlay = { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) },
-                            setUp = { settingUp = app.session.setupStart() },
-                        ),
-                        app.store::changeSettings,
-                    )
-                }
+            val settings by app.store.settings.collectAsStateWithLifecycle()
+            val dark = isDark(settings.mode)
+            SystemBars(dark)
+            LaunchedEffect(settings.mode) { // for what the system draws for the app, such as the screen while it opens
+                if (Build.VERSION.SDK_INT >= 31) getSystemService(UiModeManager::class.java).setApplicationNightMode(when (settings.mode) {
+                    "light" -> UiModeManager.MODE_NIGHT_NO
+                    "dark" -> UiModeManager.MODE_NIGHT_YES
+                    else -> UiModeManager.MODE_NIGHT_AUTO
+                })
+            }
+            ChessReviewTheme(settings.theme, dark) {
+                CompositionLocalProvider(LocalCoach provides if (settings.coach) coachPicture(settings.coachImage) else null, LocalNetwork provides app.network) { App(settings) }
             }
         }
+    }
+
+    @Composable
+    private fun App(settings: AppSettings) {
+        val app = app
+        val nav = rememberNav(HOME)
+        val board by app.session.state.collectAsStateWithLifecycle()
+        val analysis by app.analyst.analysis.collectAsStateWithLifecycle()
+        val change = app.store::changeSettings
+        val capture = captureControls { nav.open(SETUP) }
+        val voice = remember { Voice(this) }
+        // Where each game's review was left: the position, for coming back to it.
+        val places = rememberSaveable(saver = mapSaver({ it.toMap() }, { saved -> mutableStateMapOf<String, Int>().apply { saved.forEach { (url, at) -> put(url, at as Int) } } })) { mutableStateMapOf<String, Int>() }
+        DisposableEffect(Unit) { onDispose { voice.close() } }
+        LifecycleStartEffect(Unit) {
+            app.sounds.setVisible(true)
+            onStopOrDispose { app.sounds.setVisible(false) }
+        }
+
+        /** The opened game; after the app was closed by the system it is read again. */
+        @Composable
+        fun opened(url: String): OpenGame {
+            LaunchedEffect(url) { app.reviews.open(url) }
+            val open by app.reviews.open.collectAsStateWithLifecycle()
+            return open?.takeIf { it.url == url } ?: OpenGame(url)
+        }
+        /** tried: moves from there that are not the game's, to have on the board as well. */
+        fun analyse(open: OpenGame, index: Int, flipped: Boolean, tried: List<Explored> = emptyList()) {
+            val (game, parsed) = (open.game ?: return) to (open.parsed ?: return)
+            val (tree, at) = tried.fold(Tree.of(parsed.positions) to index) { (tree, at), position -> tree.add(at, position) }
+            val evals = open.report?.let { it.positions.map(Explored::fen).zip(it.evals).toMap() }.orEmpty()
+            app.session.open(tree, at, flipped, evals, "${game.white} – ${game.black} ${game.result}", game.url)
+            nav.open(ANALYSIS)
+        }
+        fun settingsPage(page: SettingsPage) = nav.open("$SETTINGS ${page.name}")
+
+        Places(nav) { place ->
+            val about = place.substringAfter(' ', "")
+            when (place.substringBefore(' ')) {
+                GAME -> {
+                    val open = opened(about)
+                    GameScreen(open, nav.top == place, places[about], settings, app.library, app.sounds, nav::back, { nav.open("$REVIEW $about") },
+                        { index, flipped -> analyse(open, index, flipped) }, { settingsPage(SettingsPage.THEME) },
+                        glance = app.reviews::glance, calm = app.reviews::release)
+                }
+                REVIEW -> {
+                    val open = opened(about)
+                    ReviewScreen(open, places[about] ?: 0, { places[about] = it }, settings, app.library, app.sounds, ReviewActions(
+                        back = { app.reviews.stop(); nav.back() }, allGames = { app.reviews.stop(); nav.backTo(HOME) },
+                        openSettings = { settingsPage(SettingsPage.REVIEW) }, review = app.reviews::review, stop = app.reviews::stop,
+                        analyse = { index, flipped, tried -> analyse(open, index, flipped, tried) },
+                        evaluate = app.reviews::evaluate, warmUp = app.reviews::warmUp, release = app.reviews::release,
+                        say = voice::say, quiet = voice::stop,
+                    ))
+                }
+                ANALYSIS -> AnalysisScreen(board, settings, analysis, app.session, app.sounds, app.analyses, capture, AnalysisActions(
+                    change, { settingsPage(SettingsPage.ENGINE) }, { nav.backTo("$REVIEW $it") }, nav::back))
+                SETUP -> SetupScreen(remember { app.session.setupStart() }, settings.bottom == 'b', settings, { position, side ->
+                    app.session.setUp(position, side).also { if (it == null) nav.back() }
+                }, { text -> app.library.import(text).let { nav.back(); nav.open("$GAME $it") } }, nav::back)
+                SETTINGS -> SettingsScreen(SettingsPage.valueOf(about), settings, change, app.sounds, app.library::followLook, nav::back)
+                else -> Home(settings, nav)
+            }
+        }
+    }
+
+    @Composable
+    private fun Home(settings: AppSettings, nav: Nav) {
+        val tabs = rememberPagerState { 2 }
+        val scope = rememberCoroutineScope()
+        val slide = MaterialTheme.motionScheme.defaultEffectsSpec<Float>() // comes to rest soon: until then the pager takes the taps on a page
+        fun show(tab: Int) { scope.launch { tabs.animateScrollToPage(tab, animationSpec = slide) } }
+        BackHandler(tabs.targetPage != 0) { show(0) }
+        Column(Modifier.fillMaxSize().background(palette.bar)) {
+            Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) {
+                // They move over one background.
+                Backdrop { HorizontalPager(tabs) { tab ->
+                    when (tab) {
+                        0 -> Screen(underTop = true) { GamesScreen(app.library, settings, { nav.open(ANALYSIS) }, { nav.open("$REVIEW $it") }) { nav.open("$GAME $it") } }
+                        else -> Screen {
+                            TopBar("Settings")
+                            SettingsHome(settings, app.library, { show(0) }) { nav.open("$SETTINGS ${it.name}") }
+                        }
+                    }
+                } }
+            }
+            Row(Modifier.fillMaxWidth().navigationBarsPadding().selectableGroup()) {
+                TabItem(R.drawable.ic_home, "Home", tabs.targetPage == 0, Modifier.weight(1f)) { show(0) }
+                TabItem(R.drawable.ic_settings, "Settings", tabs.targetPage == 1, Modifier.weight(1f)) { show(1) }
+            }
+        }
+    }
+
+    @Composable
+    private fun captureControls(setUp: () -> Unit): CaptureControls {
+        val profile by app.store.profile.collectAsStateWithLifecycle()
+        val capturing by app.capturing.collectAsStateWithLifecycle()
+        var canOverlay by remember { mutableStateOf(Settings.canDrawOverlays(this)) }
+        LifecycleResumeEffect(Unit) {
+            canOverlay = Settings.canDrawOverlays(this@MainActivity) // back from the system's settings
+            onPauseOrDispose {}
+        }
+        val projection = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            result.data?.takeIf { result.resultCode == RESULT_OK }?.let { CaptureService.start(this, result.resultCode, it) }
+        }
+        val startCapture = { projection.launch(getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent()) }
+        val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+            startCapture() // the button works either way; the permission only shows its notification
+        }
+        return CaptureControls(
+            capturing = capturing,
+            canOverlay = canOverlay,
+            learned = profile != null,
+            start = { if (Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS) else startCapture() },
+            stop = { CaptureService.stop(this@MainActivity) },
+            allowOverlay = { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) },
+            setUp = setUp,
+        )
+    }
+
+    /** The system bars' icons, dark on a light theme. */
+    @Composable
+    private fun SystemBars(dark: Boolean) {
+        LaunchedEffect(dark) {
+            val style = if (dark) SystemBarStyle.dark(TRANSPARENT) else SystemBarStyle.light(TRANSPARENT, TRANSPARENT)
+            enableEdgeToEdge(style, style)
+        }
+    }
+
+    private companion object {
+        // Places, see Nav.
+        const val HOME = "home"
+        const val GAME = "game"
+        const val REVIEW = "review"
+        const val ANALYSIS = "analysis"
+        const val SETUP = "setup"
+        const val SETTINGS = "settings"
     }
 }

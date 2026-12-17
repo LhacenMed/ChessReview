@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="background">#141415</color>
-    <color name="accent">#E8A33D</color>
+    <color name="background">#252422</color>
+    <color name="window">#F7F6F5</color> <!-- behind the first screen while it opens; dark at night -->
+    <color name="ink">#262421</color> <!-- the name on it -->
+    <color name="accent">#81B64C</color>
 </resources>

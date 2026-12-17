@@ -1,25 +1,20 @@
 package com.lhacenmed.chessreview.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,7 +24,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
@@ -45,39 +39,46 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.lhacenmed.chessreview.R
 import com.lhacenmed.chessreview.chess.START_FEN
+import com.lhacenmed.chessreview.data.Settings
 import com.lhacenmed.chessreview.chess.parsePlacement
 import com.lhacenmed.chessreview.chess.placement
-import kotlin.math.roundToInt
 
 // Not letters: B, N, P, ... are pieces in a FEN.
 private const val WHITE_TURN = '+' // white to move
 private const val BLACK_TURN = '-' // black to move
 private const val NONE = ' ' // no piece picked: pieces are dragged
 private val TURN_GREY = Color(0xFF666666)
-private val PALETTE = listOf("PNBRQK", "pnbrqk") // under the board, one row per colour; whose turn in the last column
+private val PALETTE = listOf("PNBRQK", "pnbrqk") // one line per colour; whose turn in the last place
 
-/** The palette item in column `col` of palette row `row` (0 white, 1 black), or null for the empty column. */
-private fun paletteItem(col: Int, row: Int): Char? = when (col) {
-    in 0..5 -> PALETTE[row][col]
-    7 -> if (row == 0) WHITE_TURN else BLACK_TURN
+/** The palette item at `place` (0..7) of line `line` (0 white, 1 black), or null for the empty place. */
+private fun paletteItem(place: Int, line: Int): Char? = when (place) {
+    in 0..5 -> PALETTE[line][place]
+    7 -> if (line == 0) WHITE_TURN else BLACK_TURN
     else -> null
+}
+
+/** The palette item under `at`, a point off the board: the lines are rows under it, or columns beside it if `wide`. */
+internal fun paletteItemAt(at: Offset, side: Float, wide: Boolean): Char? {
+    val (along, across) = if (wide) at.y to at.x else at.x to at.y
+    // Coerced: the size is rounded to whole pixels, so the last one can be just past the grid.
+    return paletteItem((along / side).toInt().coerceIn(0, 7), (across / side).toInt().coerceIn(8, 9) - 8)
 }
 
 /**
  * Setting up a position by hand: the board starts as `fen`, and pieces are dragged onto it from the two rows under
- * it, as many as wanted, or placed by picking one and tapping squares. A piece dragged off the board is taken off.
- * The last column says whose turn it is, white's row for white.
+ * it (beside it in a window wider than tall), as many as wanted, or placed by picking one and tapping squares. A piece dragged off the board is taken off.
+ * The last place says whose turn it is, white's line for white.
+ * A pasted FEN is put on the board; a PGN is a whole game, for `importGame` to open.
  * `done` gets the board by square (a1 = 0) and the side to move, and answers why it is not legal, or null.
  */
 @Composable
-fun SetupScreen(fen: String, flippedAtFirst: Boolean, done: (List<Char?>, Char) -> String?, back: () -> Unit) {
+fun SetupScreen(fen: String, flippedAtFirst: Boolean, settings: Settings, done: (List<Char?>, Char) -> String?, importGame: suspend (String) -> Unit, back: () -> Unit) {
+    val look = rememberBoardLook(settings)
     var board by rememberSaveable { mutableStateOf(fen.substringBefore(' ')) } // the placement, to survive rotation
     val side = fen.split(' ').getOrNull(1)?.firstOrNull() ?: 'w'
     var toMove by rememberSaveable { mutableStateOf(side) }
@@ -92,68 +93,79 @@ fun SetupScreen(fen: String, flippedAtFirst: Boolean, done: (List<Char?>, Char) 
         error = null
     }
 
-    Column(Modifier.fillMaxSize().background(Background).safeDrawingPadding()) {
-        Box(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
-            IconButton(onClick = back, Modifier.align(Alignment.CenterStart)) {
-                Icon(painterResource(R.drawable.ic_back), "Back", tint = TextSecondary)
+    @Composable
+    fun BoardAndPalette(wide: Boolean, modifier: Modifier = Modifier) =
+        SetupBoard(parsePlacement(board), look, flipped, toMove, tool, wide, { item ->
+            when (item) {
+                WHITE_TURN -> toMove = 'w'
+                BLACK_TURN -> toMove = 'b'
+                else -> tool = if (tool == item) NONE else item // a second tap puts it back
             }
-            Text("Custom Setup", fontSize = 17.sp, color = TextPrimary, modifier = Modifier.align(Alignment.Center))
-        }
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                SetupBoard(parsePlacement(board), flipped, toMove, tool, { item ->
-                    when (item) {
-                        WHITE_TURN -> toMove = 'w'
-                        BLACK_TURN -> toMove = 'b'
-                        else -> tool = if (tool == item) NONE else item // a second tap puts it back
-                    }
-                }, ::change)
-                Text(error ?: "", fontSize = 13.sp, color = Danger, modifier = Modifier.padding(16.dp))
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-            BarItem(R.drawable.ic_options, "Options", Modifier.weight(1f)) { options = true }
-            BarItem(R.drawable.ic_flip, "Flip", Modifier.weight(1f)) { flipped = !flipped }
-            BarItem(R.drawable.ic_done, "OK", Modifier.weight(1f)) {
-                error = done(parsePlacement(board).toList(), toMove)
-            }
+        }, ::change, modifier)
+    @Composable
+    fun Problem() = Text(error ?: "", fontSize = 13.sp, color = Danger, textAlign = TextAlign.Center, minLines = 2, maxLines = 2,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) // as high with or without one, for the board to stay put
+    @Composable
+    fun Bar() = ControlBar(Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp)) {
+        BarItem(R.drawable.ic_options, "Options") { options = true }
+        BarItem(R.drawable.ic_flip, "Flip") { flipped = !flipped }
+        BarItem(R.drawable.ic_done, "OK") {
+            error = done(parsePlacement(board).toList(), toMove)
         }
     }
 
-    if (options) {
-        Dialog(onDismissRequest = { options = false }) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Raised).padding(vertical = 8.dp)) {
-                @Composable
-                fun Item(label: String, action: () -> Unit) {
-                    Text(label, fontSize = 16.sp, color = TextPrimary, modifier = Modifier.fillMaxWidth()
-                        .clickable { options = false; action() }.padding(horizontal = 24.dp, vertical = 18.dp))
-                }
-                Item("Reset Board") { board = START_FEN.substringBefore(' '); toMove = 'w'; error = null }
-                Item("Clear Board") { change { it.fill(null) } }
-                Item("Import FEN") { importing = true }
+    Screen { BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth > maxHeight) Row(Modifier.fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { BoardAndPalette(wide = true) }
+            Column(Modifier.width(220.dp).fillMaxHeight()) {
+                TopBar("Custom Setup", back)
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Problem() }
+                Bar()
             }
+        } else Column(Modifier.fillMaxSize()) {
+            TopBar("Custom Setup", back)
+            Column(Modifier.weight(1f).fillMaxWidth(), Arrangement.Center, Alignment.CenterHorizontally) {
+                BoardAndPalette(wide = false, Modifier.weight(1f, fill = false)) // gets what the text leaves
+                Problem()
+            }
+            Bar()
         }
-    }
+    } }
+
+    if (options) Menu({ options = false }, listOf(
+        "Reset Board" to { board = START_FEN.substringBefore(' '); toMove = 'w'; error = null },
+        "Clear Board" to { change { it.fill(null) } },
+        "Import FEN or PGN" to { importing = true },
+    ))
     if (importing) {
-        ImportFen({ importing = false }) { placementText, side ->
-            board = placementText
-            side?.let { toMove = it }
-            error = null
-            importing = false
+        ImportDialog("Import FEN or PGN", { importing = false }) { text ->
+            val fields = text.trim().split(Regex("\\s+"))
+            val fen = runCatching { placement(parsePlacement(fields[0])) }.getOrNull()
+            if (fen == null) importProblem { importGame(text) }
+            else {
+                board = fen
+                fields.getOrNull(1)?.takeIf { it == "w" || it == "b" }?.let { toMove = it.first() }
+                error = null
+                importing = false
+                null
+            }
         }
     }
 }
 
-/** The board and the palette under it, on one grid of squares: 8 rows of board, then a row per colour. */
+/** The board and the palette on one grid of squares, as large as fits: 8 rows of board, then a row per colour; if
+ *  `wide`, 8 columns of board, then a column per colour. */
 @Composable
-private fun SetupBoard(board: Array<Char?>, flipped: Boolean, toMove: Char, tool: Char, pick: (Char) -> Unit,
-                       change: ((Array<Char?>) -> Unit) -> Unit) {
+private fun SetupBoard(board: Array<Char?>, look: BoardLook, flipped: Boolean, toMove: Char, tool: Char, wide: Boolean, pick: (Char) -> Unit,
+                       change: ((Array<Char?>) -> Unit) -> Unit, modifier: Modifier = Modifier) {
     // The gesture outlives a composition: it reads these, not the values it started with.
     val boardNow by rememberUpdatedState(board)
     val toolNow by rememberUpdatedState(tool)
     val pickNow by rememberUpdatedState(pick)
     val changeNow by rememberUpdatedState(change)
-    val images = pieceImages()
+    val columns = if (wide) 10 else 8
+    val picked = palette.selected
+    val turnTint = if (palette.light) Ink else Color.White
     val turn = painterResource(R.drawable.ic_turn)
     val measurer = rememberTextMeasurer()
     var dragged by remember { mutableStateOf<Char?>(null) }
@@ -165,14 +177,14 @@ private fun SetupBoard(board: Array<Char?>, flipped: Boolean, toMove: Char, tool
     fun put(piece: Char, square: Int, board: Array<Char?>) { if (fits(piece, square)) board[square] = piece }
 
     Canvas(
-        Modifier.fillMaxWidth().aspectRatio(8f / 10f).semantics { contentDescription = "Board to set up" }
-            .pointerInput(flipped) {
-                val side = size.width / 8f
+        // No fillMaxWidth: a fixed width keeps aspectRatio from shrinking to the height there is.
+        modifier.aspectRatio(columns / (18f - columns)).semantics { contentDescription = "Board to set up" }
+            .pointerInput(flipped, wide) {
                 awaitEachGesture {
+                    val side = size.width / columns.toFloat() // read per gesture: the window can be resized
                     val down = awaitFirstDown()
                     val square = squareAt(down.position, flipped, side)
-                    val col = (down.position.x / side).toInt().coerceIn(0, 7)
-                    val item = if (square == null) paletteItem(col, (down.position.y / side).toInt() - 8) else null
+                    val item = if (square == null) paletteItemAt(down.position, side, wide) else null
                     val lifted = when {
                         square != null -> boardNow[square]
                         item != null && item != WHITE_TURN && item != BLACK_TURN -> item
@@ -212,76 +224,44 @@ private fun SetupBoard(board: Array<Char?>, flipped: Boolean, toMove: Char, tool
                 }
             },
     ) {
-        val side = size.width / 8
+        val side = size.width / columns
         val squareSize = Size(side, side)
-        fun drawPiece(piece: Char, at: Offset) = drawImage(images.getValue(piece),
-            dstOffset = IntOffset(at.x.roundToInt(), at.y.roundToInt()), dstSize = IntSize(side.roundToInt(), side.roundToInt()))
+        fun drawPiece(piece: Char, at: Offset) = drawPiece(look.pieces.getValue(piece), at, side)
         fun drawIcon(icon: Painter, at: Offset, tint: Color) = translate(at.x + side * 0.08f, at.y + side * 0.08f) {
             with(icon) { draw(Size(side * 0.84f, side * 0.84f), colorFilter = ColorFilter.tint(tint)) }
         }
 
-        for (square in 0 until 64) drawRect(if (isLight(square)) LightSquare else DarkSquare, squareTopLeft(square, flipped, side), squareSize)
-        drawCoordinates(flipped, side, measurer)
+        drawSquares(look.theme, side)
+        if (look.coordinates) drawCoordinates(look.theme, flipped, side, measurer)
         for (square in 0 until 64) {
             val piece = board[square] ?: continue
             if (square == dragFrom) continue
             drawPiece(piece, squareTopLeft(square, flipped, side))
         }
-        for (row in 0..1) for (col in 0..7) {
-            val item = paletteItem(col, row) ?: continue
-            val at = Offset(col * side, (8 + row) * side)
+        for (line in 0..1) for (place in 0..7) {
+            val item = paletteItem(place, line) ?: continue
+            val at = if (wide) Offset((8 + line) * side, place * side) else Offset(place * side, (8 + line) * side)
             when (item) {
                 // As in the design: the side to move's in white, the other in grey.
-                WHITE_TURN -> drawIcon(turn, at, if (toMove == 'w') Color.White else TURN_GREY)
-                BLACK_TURN -> drawIcon(turn, at, if (toMove == 'b') Color.White else TURN_GREY)
+                WHITE_TURN -> drawIcon(turn, at, if (toMove == 'w') turnTint else TURN_GREY)
+                BLACK_TURN -> drawIcon(turn, at, if (toMove == 'b') turnTint else TURN_GREY)
                 else -> {
-                    if (item == tool) drawRoundRect(Raised, at, squareSize, CornerRadius(side * 0.12f)) // picked
+                    if (item == tool) drawRoundRect(picked, at, squareSize, CornerRadius(side * 0.12f)) // picked
                     drawPiece(item, at)
                 }
             }
-            if (item == WHITE_TURN && toMove == 'w' || item == BLACK_TURN && toMove == 'b') { // amber chevron: whose turn
-                val mid = at.y + side / 2
-                val x = at.x - side * 0.2f // in the empty column before it
+            if (item == WHITE_TURN && toMove == 'w' || item == BLACK_TURN && toMove == 'b') { // a chevron: whose turn
+                // In the empty place before it, pointing at it: from the left, or from above if wide.
+                fun point(along: Float, across: Float) =
+                    at + if (wide) Offset(across * side, along * side) else Offset(along * side, across * side)
+                val (start, tip, end) = listOf(point(-0.2f, 0.38f), point(-0.1f, 0.5f), point(-0.2f, 0.62f))
                 drawPath(Path().apply {
-                    moveTo(x, mid - side * 0.12f); lineTo(x + side * 0.1f, mid); lineTo(x, mid + side * 0.12f)
-                }, Accent, style = Stroke(side * 0.05f, cap = StrokeCap.Round))
+                    moveTo(start.x, start.y); lineTo(tip.x, tip.y); lineTo(end.x, end.y)
+                }, Green, style = Stroke(side * 0.05f, cap = StrokeCap.Round))
             }
         }
         val piece = dragged
         val at = dragAt
         if (piece != null && at != null) drawPiece(piece, Offset(at.x - side / 2, at.y - side / 2)) // under the finger
-    }
-}
-
-@Composable
-private fun BarItem(icon: Int, label: String, modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Icon(painterResource(icon), null, tint = TextSecondary)
-        Text(label, fontSize = 13.sp, color = TextSecondary)
-    }
-}
-
-/** Asks for a FEN; `import` gets its piece placement and side to move (null if it gave none). */
-@Composable
-private fun ImportFen(dismiss: () -> Unit, import: (String, Char?) -> Unit) {
-    var text by remember { mutableStateOf("") }
-    var invalid by remember { mutableStateOf(false) }
-    Dialog(onDismissRequest = dismiss) {
-        Column(Modifier.clip(RoundedCornerShape(16.dp)).background(Raised).padding(20.dp)) {
-            Text("Import FEN", fontSize = 16.sp, color = TextPrimary)
-            OutlinedTextField(text, { text = it; invalid = false }, Modifier.fillMaxWidth().padding(top = 12.dp),
-                placeholder = { Text("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w") }, isError = invalid,
-                supportingText = if (invalid) ({ Text("Not a FEN") }) else null, singleLine = true)
-            Row(Modifier.align(Alignment.End).padding(top = 8.dp)) {
-                TextButton(onClick = dismiss) { Text("Cancel") }
-                TextButton(onClick = {
-                    val fields = text.trim().split(Regex("\\s+"))
-                    val placementText = runCatching { placement(parsePlacement(fields[0])) }.getOrNull()
-                    val side = fields.getOrNull(1)?.takeIf { it == "w" || it == "b" }?.first()
-                    if (placementText == null) invalid = true else import(placementText, side)
-                }) { Text("Import") }
-            }
-        }
     }
 }

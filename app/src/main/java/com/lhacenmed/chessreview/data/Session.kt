@@ -4,6 +4,7 @@ import com.lhacenmed.chessreview.chess.Explored
 import com.lhacenmed.chessreview.chess.GameMemory
 import com.lhacenmed.chessreview.chess.Link
 import com.lhacenmed.chessreview.chess.START_FEN
+import com.lhacenmed.chessreview.chess.Tree
 import com.lhacenmed.chessreview.chess.explore
 import com.lhacenmed.chessreview.chess.link
 import com.lhacenmed.chessreview.chess.parsePlacement
@@ -11,27 +12,53 @@ import com.lhacenmed.chessreview.chess.placement
 import com.lhacenmed.chessreview.chess.play
 import com.lhacenmed.chessreview.chess.screenIndexOf
 import com.lhacenmed.chessreview.engine.Analyst
+import com.lhacenmed.chessreview.engine.EngineNetwork
+import com.lhacenmed.chessreview.engine.NetworkState
 import com.lhacenmed.chessreview.engine.threadsFor
+import com.lhacenmed.chessreview.review.Advice
+import com.lhacenmed.chessreview.review.Openings
+import com.lhacenmed.chessreview.review.Played
+import com.lhacenmed.chessreview.review.PositionEval
+import com.lhacenmed.chessreview.review.advise
+import com.lhacenmed.chessreview.review.classify
+import com.lhacenmed.chessreview.review.over
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 
-/** The board on screen. history: the game as read so far, through the latest capture, then any moves tried from
- *  it; empty if the capture is not a legal position. index: the position shown. captureIndex: the capture's. */
+/** The board on screen. tree: the game, as opened or as read so far through the latest capture, with the moves tried;
+ *  null if the capture is not a legal position. at: the position shown. captureAt: the capture's. */
 data class BoardState(
-    val capture: Capture?, // null: nothing captured yet, the start position
+    val capture: Capture?, // null: nothing captured, a game or the start position
     val resolved: Resolved?,
-    val history: List<Explored>,
-    val index: Int,
-    val captureIndex: Int = index,
+    val tree: Tree?,
+    val at: Int,
+    val captureAt: Int = at,
     val sideAssumed: Boolean = false, // neither a highlighted move nor the moves since the last capture told the side
     val kept: Int = 0, // how many positions at the start of history are the game from before the capture
+    val title: String? = null, // what the game is called, if it is one
+    val url: String? = null, // the Chess.com game it is of
+    val savedAs: Long? = null, // see Analyses
+    val practice: Char? = null, // the colour the user plays against the engine, if they do
 ) {
-    val current: Explored? get() = history.getOrNull(index)
+    val current: Explored? get() = tree?.get(at)
+}
+
+/** A move's verdict on the analysis board, with the evaluation after it. */
+class Verdict(val played: Played) {
+    val verdict = classify(played)
+    val eval = played.after.eval
+    val advice: Advice by lazy { advise(played, verdict, if (played.book) Openings.nameOf(played.next.fen) else null) }
 }
 
 /** The board and everything that changes it: a new capture, a correction, a move, a step through the moves. Each
@@ -39,7 +66,7 @@ data class BoardState(
  *
  *  A capture that can follow the game read before it continues it: the moves between are found and added, so the
  *  game can be stepped back through. One that cannot is another game, and starts afresh. */
-class Session(private val store: Store, private val analyst: Analyst, private val scope: CoroutineScope) {
+class Session(private val store: Store, private val analyst: Analyst, private val network: EngineNetwork, private val scope: CoroutineScope) {
     // These three change only on `linking`, one capture at a time, in the order they came.
     private val linking = Dispatchers.Default.limitedParallelism(1)
     private var earlier: GameMemory? = store.saved?.earlier // the memory of the capture before the current one
@@ -48,12 +75,25 @@ class Session(private val store: Store, private val analyst: Analyst, private va
     private val _state = MutableStateFlow(restored(store.saved))
     val state: StateFlow<BoardState> = _state
 
-    @Volatile private var visible = false // the engine only thinks while the app is on screen
+    /** Told of every move the engine makes when practising against it: from where, and to where. */
+    var replied: (Explored, Explored) -> Unit = { _, _ -> }
+    private var reply: Job? = null
+
+    @Volatile private var visible = false // the engine only thinks while the analysis board is on screen
+
+    private val found = ConcurrentHashMap<String, PositionEval>() // by FEN: the deepest view of each position seen
+    private val judging = Dispatchers.Default.limitedParallelism(1)
+    private val judged = HashMap<Pair<String, String>, Pair<List<PositionEval?>, Verdict>>() // by the positions around the move
+    private val _verdicts = MutableStateFlow<Map<Int, Verdict>>(emptyMap())
+    /** The verdict on every move whose position and the one before it have been looked at, by its place in the tree. */
+    val verdicts: StateFlow<Map<Int, Verdict>> = _verdicts
 
     init {
         scope.launch {
             store.settings.map { Triple(it.seconds, it.power, it.engineOn) }.distinctUntilChanged().collect { analyse() }
         }
+        scope.launch { network.ready(); analyse() }
+        analyst.evaluated = { fen, eval -> if (eval.depth >= (found[fen]?.depth ?: 0)) { found[fen] = eval; judge() } }
     }
 
     /** The app came on screen, or left it: thinking about a board nobody sees only heats the phone. */
@@ -106,19 +146,41 @@ class Session(private val store: Store, private val analyst: Analyst, private va
 
     fun setEnPassant(square: String) = _state.value.capture?.let { show(it.copy(enPassant = square)) }
 
-    fun play(uci: String) {
+    /** Plays a move in the position shown; gives the one after it, or null if it is not legal. */
+    fun play(uci: String): Explored? {
         val board = _state.value
-        val from = board.current ?: return
-        if (uci !in from.legalMoves) return
-        _state.value = board.copy(history = board.history.take(board.index + 1) + play(from, uci), index = board.index + 1,
-            captureIndex = board.captureIndex.takeIf { it <= board.index } ?: -1) // tried from before it: it is gone
+        val from = board.current ?: return null
+        if (uci !in from.legalMoves) return null
+        val next = play(from, uci)
+        val (tree, at) = board.tree!!.add(board.at, next)
+        _state.value = board.copy(tree = tree, at = at)
+        analyse()
+        if (board.practice != null && (board.practice == 'w') == from.whiteToMove) answer(next)
+        return next
+    }
+
+    /** Has the engine play its move in `position`, once it has thought about it. */
+    private fun answer(position: Explored) {
+        if (position.gameOver != null) return
+        fun waiting() = _state.value.let { it.current == position && it.practice != null }
+        reply = scope.launch {
+            delay(REPLY_MS) // not before the user's own move has landed
+            val found = analyst.analysis.first { it?.fen == position.fen && it.lines.isNotEmpty() && (it.depth >= REPLY_DEPTH || !it.thinking) }!!
+            withContext(Dispatchers.Main) { if (waiting()) play(found.lines[0].move)?.let { replied(position, it) } }
+        }
+    }
+
+    /** Starts a game against the engine from the position shown, the user playing the side to move; or ends it. */
+    fun practise(on: Boolean) {
+        val board = _state.value
+        _state.value = board.copy(practice = if (on) board.current?.let { if (it.whiteToMove) 'w' else 'b' } else null)
         analyse()
     }
 
-    fun goTo(index: Int) {
+    fun goTo(at: Int) {
         val board = _state.value
-        if (index !in board.history.indices || index == board.index) return
-        _state.value = board.copy(index = index)
+        if (board.tree == null || at !in board.tree.nodes.indices || at == board.at) return
+        _state.value = board.copy(at = at)
         analyse()
     }
 
@@ -129,9 +191,9 @@ class Session(private val store: Store, private val analyst: Analyst, private va
             prepare()
             // Should the game before not lead to it after all, it starts a game of its own rather than fail.
             val board = runCatching { linked(capture) }.getOrElse { gameBefore = emptyList(); linked(capture) }
-            game = board.history.ifEmpty { gameBefore }
+            game = board.tree?.nodes?.map { it.position } ?: gameBefore
             // Not legal: the game before is kept whole, for the next capture to continue.
-            store.save(Saved(capture, earlier, game, if (board.history.isEmpty()) game.size else board.kept))
+            store.save(Saved(capture, earlier, game, if (board.tree == null) game.size else board.kept))
             _state.value = board
             analyse()
         }
@@ -139,18 +201,18 @@ class Session(private val store: Store, private val analyst: Analyst, private va
 
     /** The board after a restart, as it was: the game is kept, so nothing is looked for again. */
     private fun restored(saved: Saved?): BoardState {
-        val capture = saved?.capture ?: return BoardState(null, null, listOf(explore(START_FEN)), 0)
+        val capture = saved?.capture ?: return BoardState(null, null, Tree.of(listOf(explore(START_FEN))), 0)
         val resolved = resolve(capture, store.settings.value.bottom, earlier)
-        if (resolved.position == null) return BoardState(capture, resolved, emptyList(), 0)
+        if (resolved.position == null) return BoardState(capture, resolved, null, 0)
         if (saved.game.isEmpty()) return linked(capture) // saved before games were kept: nothing to look for
-        return BoardState(capture, resolved, saved.game, saved.game.lastIndex, sideAssumed = resolved.sideAssumed,
+        return BoardState(capture, resolved, Tree.of(saved.game), saved.game.lastIndex, sideAssumed = resolved.sideAssumed,
             kept = saved.before)
     }
 
     /** `capture` as a position, and the game it continues, if it continues gameBefore. */
     private fun linked(capture: Capture): BoardState {
         val resolved = resolve(capture, store.settings.value.bottom, earlier)
-        val position = resolved.position ?: return BoardState(capture, resolved, emptyList(), 0)
+        val position = resolved.position ?: return BoardState(capture, resolved, null, 0)
         val read = explore(position.fen, marked = position.marked)
         val base = gameBefore.lastOrNull()
         val link = if (base == null) Link.NewGame else link(base.fen, parsePlacement(position.fen.substringBefore(' ')),
@@ -176,7 +238,7 @@ class Session(private val store: Store, private val analyst: Analyst, private va
         val sideAssumed = resolved.sideAssumed && (link == Link.NewGame || (link is Link.Gap && link.fen == null))
         // The same position again is the last capture itself: what came before that one is the game before it.
         val kept = if (link == Link.NewGame) 0 else minOf(gameBefore.size, line.lastIndex)
-        return BoardState(capture, resolved, line, line.lastIndex, sideAssumed = sideAssumed, kept = kept)
+        return BoardState(capture, resolved, Tree.of(line), line.lastIndex, sideAssumed = sideAssumed, kept = kept)
     }
 
     private fun List<Explored>.playing(moves: List<String>) = moves.fold(this) { line, uci -> line + play(line.last(), uci) }
@@ -189,9 +251,60 @@ class Session(private val store: Store, private val analyst: Analyst, private va
     }
 
     private fun analyse() {
+        reply?.cancel()
+        judge()
         val settings = store.settings.value
-        val position = _state.value.current?.takeIf { it.gameOver == null }
-        if (position == null || !settings.engineOn || !visible) return analyst.stop()
-        analyst.want(position.fen, settings.seconds, threadsFor(settings.power))
+        val board = _state.value
+        val position = board.current?.takeIf { it.gameOver == null }
+        if (position == null || !(settings.engineOn || board.practice != null) || !visible || network.state.value != NetworkState.Ready) return analyst.stop()
+        val before = board.tree!!.nodes[board.at].parent.takeIf { it >= 0 && position.move != null }?.let { board.tree[it] }
+        analyst.want(position, settings.seconds, threadsFor(settings.power), before?.takeIf { evalAt(it) == null })
+    }
+
+    /** What is known of a position, once it is enough to judge a move by: a first look would change its mind. */
+    private fun evalAt(position: Explored) = over(position) ?: found[position.fen]?.takeIf { it.depth >= SETTLED }
+
+    /** Works out the verdicts on the moves shown again, those whose evaluations changed. */
+    private fun judge() {
+        scope.launch(judging) {
+            val tree = _state.value.tree
+            val nodes = tree?.nodes.orEmpty()
+            val inBook = BooleanArray(nodes.size) { it == 0 }
+            _verdicts.value = (1..nodes.lastIndex).mapNotNull { i ->
+                val parent = nodes[i].parent
+                val (position, next) = nodes[parent].position to nodes[i].position
+                inBook[i] = inBook[parent] && next.move != null && Openings.isBook(next.fen)
+                if (next.move == null) return@mapNotNull null // the moves before it are not known
+                val before = evalAt(position) ?: return@mapNotNull null
+                val after = evalAt(next) ?: return@mapNotNull null
+                val earlier = nodes.getOrNull(nodes[parent].parent)?.position?.takeIf { position.move != null }?.let(::evalAt)
+                val key = position.fen to next.fen
+                val evals = listOf(before, after, earlier)
+                val verdict = judged[key]?.takeIf { (known, _) -> known.zip(evals).all { (a, b) -> a === b } }?.second
+                    ?: Verdict(Played(position, next, before, after, earlier, inBook[i])).also { judged[key] = evals to it }
+                i to verdict
+            }.toMap()
+        }
+    }
+
+    /** Puts a game on the board to explore from `at`. evals: what a review already found, by position. */
+    fun open(tree: Tree, at: Int, flipped: Boolean = store.settings.value.bottom == 'b', evals: Map<String, PositionEval> = emptyMap(),
+             title: String? = null, url: String? = null, savedAs: Long? = null) {
+        found += evals
+        store.changeSettings { it.copy(bottom = if (flipped) 'b' else 'w') }
+        _state.value = BoardState(null, null, tree, at, title = title, url = url, savedAs = savedAs)
+        analyse()
+    }
+
+    /** The board was saved under this number: saving it again replaces that. */
+    fun savedAs(id: Long) = _state.update { it.copy(savedAs = id) }
+
+    /** Back to the start position, with nothing played. */
+    fun reset() = open(Tree.of(listOf(explore(START_FEN))), 0)
+
+    private companion object {
+        const val SETTLED = 10 // plies
+        const val REPLY_DEPTH = 14
+        const val REPLY_MS = 500L
     }
 }
