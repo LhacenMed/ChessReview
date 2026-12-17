@@ -46,6 +46,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.lhacenmed.chessreview.R
+import com.lhacenmed.chessreview.chess.Explored
 import com.lhacenmed.chessreview.chess.parsePlacement
 import com.lhacenmed.chessreview.games.Game
 import com.lhacenmed.chessreview.games.OpenGame
@@ -70,7 +71,6 @@ import kotlinx.coroutines.launch
 /** What the end of the game was for each king, by its square in the last position. */
 fun endings(game: Game, fen: String): Map<Int, Ending> {
     if (game.ending == UNFINISHED) return emptyMap()
-    val board = parsePlacement(fen.substringBefore(' '))
     val lost = when (game.ending) {
         "checkmated" -> Ending.MATED
         "resigned" -> Ending.RESIGNED
@@ -78,8 +78,18 @@ fun endings(game: Game, fen: String): Map<Int, Ending> {
         "abandoned" -> Ending.LEFT
         else -> Ending.LOST
     }
+    return endings(fen, game.winner, lost)
+}
+
+/** The same for a position that ends the game by itself: mate, or a draw by the rules. */
+fun endings(position: Explored): Map<Int, Ending> = position.gameOver?.let {
+    endings(position.fen, when (it.result) { "1-0" -> 'w'; "0-1" -> 'b'; else -> null }, Ending.MATED)
+}.orEmpty()
+
+private fun endings(fen: String, winner: Char?, lost: Ending): Map<Int, Ending> {
+    val board = parsePlacement(fen.substringBefore(' '))
     return listOf('w' to 'K', 'b' to 'k').associate { (side, king) ->
-        board.indexOf(king) to (if (game.winner == null) Ending.DREW else if (game.winner == side) Ending.WON else lost)
+        board.indexOf(king) to (if (winner == null) Ending.DREW else if (winner == side) Ending.WON else lost)
     }
 }
 

@@ -18,7 +18,7 @@ analysis offers to download that, 79 MB, once. Everything works without a connec
    while the rest load. All of it is kept on the phone and shows at once, also without a connection; what is new is looked
    for quietly, at most every five minutes, or when you pull the page down. On top is your page on Chess.com: location,
    badges, streak, puzzle tier and level, league and ratings. Each game under **Game History** shows how it went for you, how accurate you were if it was
-   reviewed here or on Chess.com, and a star that goes straight to its review. The magnifier finds games by opponent, time
+   reviewed here or on Chess.com, or else a star that goes straight to its review. The magnifier finds games by opponent, time
    control or result.
 1. Any other game: the **+** on top imports a PGN, and so does **Options** in the custom setup of the analysis board, which
    takes a FEN too. It opens like one of yours and stays in Game History, without changing your ratings. Of several
@@ -97,15 +97,19 @@ Chess.com counts it.
 A floating button over another app reads the position on screen when tapped. It never shows anything about the position.
 
 1. On the analysis board, tap the green capture button and allow the screen capture and display over other apps when asked.
-1. Learn your board once: open a new game with White at the bottom and tap the floating button.
 1. During a game, tap the button whenever you want the position. A check mark means it was read.
 1. Open the app: the board shows the latest capture with the best move, the score and the two best lines. Tap or
    drag pieces to try moves, or tap a line to play its move; each new position is analysed as you go.
 
-The board is read exactly or not at all, with the same method as the desktop chess-analyzer: an unknown piece set,
-something drawn over the board or a piece caught moving gives an error instead of a wrong position. Which side is at
-the bottom is read from the board's coordinates; side to move from the highlighted last move. Both can be corrected,
-and so can castling and en passant.
+The board can be anywhere on the screen and of any size, in any of Chess.com's boards and piece sets, its events' too, and
+in a few other common sets. There is nothing to learn first: the app comes with all of them, and once a day, when the
+button is turned on, it asks Chess.com whether there are new ones and loads those. It sends nothing about you or the screen.
+
+The board is read exactly or not at all. Every known set is drawn over the squares and compared with the screen; a square
+that fits no piece, or two nearly as well, gives an error instead of a wrong position, as do a menu over the board and a
+piece caught moving. Two of Chess.com's sets can't be read: Blindfold, which shows no pieces, and War is Over, whose White and
+Black look the same. Which side is at the bottom is read from the board's coordinates, else from where the armies are; side to
+move from the highlighted last move. Both can be corrected, and so can castling and en passant.
 
 Castling rights lost earlier stay lost while captures continue the same game: a capture does if neither side gained
 pieces and its pawns can have come from the previous capture's by moving forward.
@@ -114,7 +118,7 @@ pieces and its pawns can have come from the previous capture's by moving forward
 
 | Path | What it does |
 | --- | --- |
-| `capture/reading/BoardReader.kt` | Learning a board and reading positions: a port of the desktop `vision.py` |
+| `capture/reading/` | Finding a board on the screen (`BoardFinder`), reading it (`BoardReader`), and the boards and pieces known (`Knowledge`) |
 | `chess/Position.kt` | Read squares to a legal position, castling memory and same-game rule: `position.py` |
 | `chess/Pgn.kt`, `chess/Tree.kt` | A game's PGN to its positions and clocks; a game with its variations, and back to PGN |
 | `engine/` | Stockfish over UCI, and the analyst that has it think about the position on screen |
@@ -124,7 +128,7 @@ pieces and its pawns can have come from the previous capture's by moving forward
 | `look/` | Boards, pieces, backgrounds and themes (`Catalogue`, `Pictures`), and those of the linked account (`PlayerLook`) |
 | `settings/` | What is kept between runs |
 | `sound/` | Move sounds and the coach's voice |
-| `capture/` | The foreground service, the screen capture and the floating button |
+| `capture/` | The foreground service, the screen capture, the floating button, and loading Chess.com's newest boards and pieces (`Newcomers`) |
 | `ui/` | The screens, in Jetpack Compose, a folder for each: `home`, `game`, `review`, `analysis`, `settings`. `design`, `board`, `coach` and `player` are what they are made of, and `Nav` moves between them |
 | `assets/looks/`, `assets/coaches/` | The pictures and sounds, see below |
 
@@ -152,15 +156,23 @@ It needs Python with Pillow and numpy, `ffmpeg`, and a folder to keep the downlo
 | `backgrounds/<id>.webp` | A picture to fill the screen; it is dimmed, or made pale in light mode, as far as the text over it needs |
 | `sounds/<id>/` | Opus, without silence at the start. What sets share is there once |
 
-They stay packed on the phone and are only unpacked in memory, when they are shown or played. A coach is a square
-picture in `app/src/main/assets/coaches/`, called by its file's name.
+They stay packed on the phone and are only unpacked in memory, when they are shown or played. The coach Levy is
+`app/src/main/assets/coaches/levy.webp`, the other one, Finn, the app's own `coach.xml`.
+
+### What the reader knows
+
+`app/src/main/assets/reading.bin` holds every board and piece set in small, and the shapes of the coordinates. It is made by
+`scripts/build-reading.py`, which needs Python with Pillow and numpy, and takes a folder to keep the downloads in, a folder
+with further sets (`<set>/wk.png` and so on) and further fonts. What Chess.com has withdrawn or drawn anew stays in the file as it
+was, so keep the file when running it again.
 
 ## Licences
 
 | What | From | Licence |
 | --- | --- | --- |
 | Stockfish | The Stockfish developers | GPLv3 (`licenses/stockfish.txt`) |
-| Boards, pieces, backgrounds, sounds and the two pictured coaches | Chess.com | Theirs: for personal use only |
+| Boards, pieces, backgrounds, sounds and the coach Levy | Chess.com | Theirs: for personal use only |
+| Further sets the reader knows, in `reading.bin` only | cburnett and Merida (Armando Hernandez Marroquin); Modern, adapted from Maxime Chupin's mpchess; Celtic and Fantasy (Maurizio Monge); RhosGFX | GPLv2+; GPLv3+; MIT; CC0 |
 | Opening names | lichess-org/chess-openings | CC0 |
 | Flags | lipis/flag-icons | MIT (`licenses/flag-icons.txt`) |
 | The pawn of the app's icon and name, and of players without a picture (`ic_launcher_*.xml`, `logo_pawn.xml`, `avatar_pawn.xml`) the membership badges (`member_*.xml`) and the profile's badges, puzzle tiers, leagues, rating icons and pin (`role_*.xml`, `tier_*.xml`, `league_*.xml`, `stat_*.xml`, `ic_place.xml`) | Chess.com's logo and icons | Theirs: for personal use only |

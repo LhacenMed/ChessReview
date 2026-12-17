@@ -45,7 +45,7 @@ const val IMPORTED = "pgn:"
 const val UNFINISHED = "unfinished"
 
 // What PGNs say of how a game ended, to Chess.com's words for it.
-private val TERMINATIONS = listOf("checkmate" to "checkmated", "resign" to "resigned", "insufficient" to "insufficient", "time" to "timeout", "abandon" to "abandoned",
+private val TERMINATIONS = listOf("checkmate" to "checkmated", "resign" to "resigned", "vs insufficient" to "timevsinsufficient", "insufficient" to "insufficient", "time" to "timeout", "abandon" to "abandoned",
     "agreement" to "agreed", "repetition" to "repetition", "stalemate" to "stalemate", "50" to "50move")
 
 /** A game from a PGN, by whoever wrote it: all but the moves can be missing. Throws IllegalArgumentException if it cannot be read. */
@@ -56,10 +56,12 @@ internal fun importedGame(pgn: String, now: Long): Game {
     val last = parsed.positions.last()
     val result = last.gameOver?.result ?: headers["Result"]?.takeIf { it != "*" } ?: pgn.trim().substringAfterLast(' ')
     val winner = when (result) { "1-0" -> 'w'; "0-1" -> 'b'; else -> null }
-    val told = last.gameOver?.reason ?: headers["Termination"].orEmpty()
+    val told = last.gameOver?.reason ?: headers["Termination"].orEmpty().substringAfterLast(" won ") // the name before it can be any word
     val ending = when {
         winner == null && result != "1/2-1/2" -> UNFINISHED
-        else -> TERMINATIONS.firstOrNull { (word) -> told.contains(word, ignoreCase = true) }?.second ?: "lose"
+        told.equals("normal", ignoreCase = true) -> if (winner == null) "agreed" else "resigned" // all that is left, as the board doesn't show it
+        else -> (TERMINATIONS.firstOrNull { (word) -> told.contains(word, ignoreCase = true) }?.second ?: "lose")
+            .let { if (it == "timeout" && winner == null) "timevsinsufficient" else it }
     }
     val control = headers["TimeControl"].orEmpty()
     val (base, more) = control.split('+').map { it.toIntOrNull() }.let { it[0] to (it.getOrNull(1) ?: 0) }
@@ -123,6 +125,10 @@ object ChessCom {
     /** The theme a player has on Chess.com, for [readLook], or null. id: theirs, from [about]. */
     fun look(id: String): JSONObject? = ask("https://www.chess.com/rpc/chesscom.themes.v2.ThemesService/GetActiveTheme",
         JSONObject().put("userId", id).put("platform", "PLATFORM_ANDROID").put("boardSize", 200).put("piecesSize", 150))?.let { JSONObject(it).optJSONObject("theme") }
+
+    /** All boards and pieces there are, or null. */
+    fun looks(): JSONObject? = ask("https://www.chess.com/rpc/chesscom.themes.v2.ThemesService/ListAllThemeElements",
+        JSONObject().put("boardSize", 200).put("piecesSize", 150))?.let(::JSONObject)
 
     fun load(url: String, to: File) {
         to.parentFile!!.mkdirs()

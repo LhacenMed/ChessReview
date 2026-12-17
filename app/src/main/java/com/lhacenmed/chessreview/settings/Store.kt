@@ -3,7 +3,6 @@ package com.lhacenmed.chessreview.settings
 import android.content.Context
 import androidx.core.content.edit
 import com.lhacenmed.chessreview.analysis.Capture
-import com.lhacenmed.chessreview.capture.reading.Profile
 import com.lhacenmed.chessreview.chess.Explored
 import com.lhacenmed.chessreview.chess.GameMemory
 import com.lhacenmed.chessreview.chess.explore
@@ -26,7 +25,6 @@ fun strength(depth: Int) = STRENGTHS.firstOrNull { it.first == depth }?.second ?
 data class Settings(
     val bottom: Char, // the colour at the bottom of the phone's board: read from its coordinates, else the user's
     val seconds: Int, // how long to keep thinking about a position; 0: until the next one
-    val learnNext: Boolean, // the next tap of the floating button learns the board instead of reading a position
     val power: Int = 2, // Stockfish's threads: 1 light, 2 balanced, 0 full (see threadsFor)
     val engineOn: Boolean = true, // off: no analysis until turned back on
     val account: String? = null, // the linked Chess.com player
@@ -54,7 +52,7 @@ data class Settings(
     val evalBeside: Boolean = false, // down the board's side, not across the top
     val autoplay: Boolean = true, // Show plays its line by itself
     val autoplayDelay: Int = 900, // milliseconds between its moves
-    val coachImage: String = "", // see coachPicture
+    val coachImage: String = "", // "" for Levy, see coachPicture
     val coach: Boolean = true, // the coach's picture
     val voice: Boolean = false, // the coach reads aloud
     // Analysis board
@@ -80,29 +78,22 @@ data class Saved(val capture: Capture, val earlier: GameMemory?, val game: List<
 /** What the app keeps between runs, in its private files, as state the screen and the capture service share. */
 class Store(private val context: Context) {
     private val captureFile = File(context.filesDir, "capture.json")
-    private val profileFile = File(context.filesDir, "board-profile.bin")
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val writer = Executors.newSingleThreadExecutor() // files are written in order, off the main thread
 
-    private val _profile = MutableStateFlow(runCatching { Profile.load(profileFile) }.getOrNull())
-    val profile: StateFlow<Profile?> = _profile
     private val _settings = MutableStateFlow(loadSettings())
     val settings: StateFlow<Settings> = _settings
     val saved: Saved? = runCatching { loadSaved() }.getOrNull()
 
-    init { writer.execute { File(context.filesDir, "look").deleteRecursively() } } // what version 1.0.0 had loaded, in another form
-
-    fun learned(profile: Profile) {
-        _profile.value = profile
-        writer.execute { profile.save(profileFile) }
-        changeSettings { it.copy(learnNext = false) }
+    init { // what earlier versions had, in another form
+        writer.execute { File(context.filesDir, "look").deleteRecursively(); File(context.filesDir, "board-profile.bin").delete() }
     }
 
     fun changeSettings(change: (Settings) -> Settings) {
         val settings = _settings.updateAndGet(change)
         prefs.edit {
             putString("bottom", settings.bottom.toString()); putInt("thinkSeconds", settings.seconds)
-            putBoolean("learnNext", settings.learnNext); putInt("power", settings.power); putBoolean("engineOn", settings.engineOn)
+            putInt("power", settings.power); putBoolean("engineOn", settings.engineOn)
             putString("account", settings.account); putBoolean("followLook", settings.followLook); putString("lookApplied", settings.lookApplied)
             putString("mode", settings.mode); putString("coachImage", settings.coachImage)
             for (part in Part.entries) putString("look ${part.folder}", settings[part])
@@ -118,16 +109,16 @@ class Store(private val context: Context) {
     }
 
     private fun loadSettings(): Settings {
-        val default = Settings(bottom = 'w', seconds = 30, learnNext = false)
+        val default = Settings(bottom = 'w', seconds = 30)
         fun text(key: String, default: String) = prefs.getString(key, default)!!
         val ids = Part.entries.associateWith { prefs.getString("look ${it.folder}", null) ?: before(it) }
         return Settings(
             bottom = text("bottom", "w").first(), seconds = prefs.getInt("thinkSeconds", default.seconds),
-            learnNext = prefs.getBoolean("learnNext", false), power = prefs.getInt("power", default.power),
+            power = prefs.getInt("power", default.power),
             engineOn = prefs.getBoolean("engineOn", true), account = prefs.getString("account", null),
             followLook = prefs.getBoolean("followLook", true), lookApplied = prefs.getString("lookApplied", null).takeIf { null !in ids.values }, // what is not there is loaded again
             mode = text("mode", if (prefs.getString("theme", null) == "light") "light" else default.mode), // a theme of its own once
-            coachImage = text("coachImage", default.coachImage).removePrefix("extra:"),
+            coachImage = text("coachImage", default.coachImage).takeIf { "levy" !in it }.orEmpty(),
             soundOn = prefs.getBoolean("soundOn", prefs.getString("sounds", null) != ""),
             coordinates = prefs.getBoolean("coordinates", true), legalMoves = prefs.getBoolean("legalMoves", true),
             highlightLastMove = prefs.getBoolean("highlightLastMove", true), animation = prefs.getInt("animation", default.animation),

@@ -1,482 +1,416 @@
 package com.lhacenmed.chessreview.capture.reading
 
+import java.util.stream.Collectors
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
-// Read a chess position from a screenshot of a 2D board, using a profile learned from the start position.
-// A port of the desktop chess-analyzer's vision.py: the same steps, constants and rounding, so both decide alike.
-// Every reading is checked: a square that does not clearly match one template makes the read fail instead of guessing.
-
-const val GRID = 48 // squares are compared at this resolution
-private const val CORNER = 0.24 // coordinate labels sit in square corners; those areas are ignored
-private const val FOREGROUND_DIFF = 60.0 // least summed RGB distance from a square's background that counts as piece
-private const val NOISE_HEADROOM = 1.3 // textured boards: piece edges must stand out this much more than the texture
-private const val EMPTY_BELOW = 0.02 // a square with less piece area than this is empty
-private const val MATCH_MAX = 0.04 // a piece must be this close to its template
-private const val MATCH_MARGIN = 0.03 // and this much closer than to any other piece
-private const val COLOR_TOLERANCE = 40.0
-private const val LOCATE_STRIDE = 4 // rows are scored on every 4th column and columns on every 4th row: edges stay exact
-private val START_ROWS = listOf("rnbqkbnr", "pppppppp", "", "", "", "", "PPPPPPPP", "RNBQKBNR")
-
-/** A screenshot: 0xRRGGBB per pixel, row by row from the top-left. */
-class RgbImage(val width: Int, val height: Int, val pixels: IntArray)
+// Reads the position off a board found on the screen. Each known set's pieces are drawn over the colour of each square and
+// compared with what is there; a board has one set, so all its squares decide together which it is. Every square must
+// then fit one piece, and no other nearly as well: else the read fails instead of guessing.
 
 class ReadError(message: String) : Exception(message)
 
-/** What one square on screen shows: a FEN letter or null, and whether its background is a last-move highlight. */
+/** What one square on screen shows: a FEN letter or null, and whether the last move is marked there. */
 data class Square(val symbol: Char?, val highlighted: Boolean)
 
-data class BoardRect(val x: Int, val y: Int, val size: Int)
+/** squares: 64, row by row from the top left of the screen. labelsFlipped: true if black is at the bottom, null if
+ *  nothing on the board tells. set: the name of the pieces. */
+class Reading(val squares: List<Square>, val labelsFlipped: Boolean?, val rect: BoardRect, val set: String)
 
-/** squares: 64, row by row from the top-left of the screen. labelsFlipped: true if black is at the bottom,
- *  null if the board shows no coordinates or they are unclear. */
-class Reading(val squares: List<Square>, val labelsFlipped: Boolean?, val rect: BoardRect)
+internal const val BOARD = 8 * SIDE
+internal const val ABOVE = SIDE // rows kept over the board, for the heads of tall pieces
+internal const val MOST = 96 // of a pixel's difference, the three colours together: more tells no more
 
-/** Python's round(): halves go to the even neighbour. */
-internal fun pyRound(value: Double): Int = Math.rint(value).toInt()
+internal class Span(val first: Int, val weights: FloatArray)
 
-private fun red(p: Int) = p shr 16 and 0xFF
-private fun green(p: Int) = p shr 8 and 0xFF
-private fun blue(p: Int) = p and 0xFF
+/** Which of `limit` pixels each of `count` steps covers, and how much of them. */
+internal fun spans(start: Double, step: Double, count: Int, limit: Int) = Array(count) { k ->
+    val from = (start + k * step).coerceIn(0.0, limit - 1.0)
+    val to = (start + (k + 1) * step).coerceIn(from + 1e-3, limit.toDouble())
+    val first = floor(from).toInt()
+    Span(first, FloatArray(min(ceil(to).toInt(), limit) - first) { i -> (min(to, first + i + 1.0) - max(from, first + i.toDouble())).toFloat() })
+}
 
-private fun distance(p: Int, color: DoubleArray): Double =
-    abs(red(p) - color[0]) + abs(green(p) - color[1]) + abs(blue(p) - color[2])
+/** The colour of a square: the mean of the middle half near its border, where pieces seldom reach. at: of its pixel. */
+internal fun groundOf(planes: List<IntArray>, at: (Int) -> Int): Int = planes.fold(0) { color, plane ->
+    val values = IntArray(RING.size) { plane[at(RING[it])] }.sorted()
+    (color shl 8) or values.subList(RING.size / 4, RING.size * 3 / 4).average().roundToInt()
+}
+private val RING = (0 until SIDE * SIDE).filter { minOf(it % SIDE, it / SIDE, SIDE - 1 - it % SIDE).coerceAtMost(SIDE - 1 - it / SIDE) in 2..3 }
 
-private fun near(p: Int, color: DoubleArray) = distance(p, color) < COLOR_TOLERANCE
+/** The board BOARD x BOARD, whatever its size was, with ABOVE rows over it. */
+internal class View(image: RgbImage, val rect: BoardRect, knowledge: Knowledge) {
+    val red = IntArray(BOARD * (ABOVE + BOARD))
+    val green = IntArray(red.size)
+    val blue = IntArray(red.size)
+    /** The rows over the board that are on the screen. */
+    val firstRow: Int
 
-/** The largest block of indices with a high score, allowing short gaps (pieces cover squares). */
-private fun span(scores: DoubleArray): IntRange? {
-    val top = scores.maxOrNull() ?: return null
-    if (top <= 0) return null
-    val hits = scores.indices.filter { scores[it] > 0.25 * top }
-    if (hits.isEmpty()) return null
-    val gap = max(4, scores.size / 40)
-    val blocks = mutableListOf<IntRange>()
-    var start = hits[0]
-    for (i in 1 until hits.size) {
-        if (hits[i] - hits[i - 1] > gap) {
-            blocks += start..hits[i - 1]
-            start = hits[i]
+    init {
+        val step = rect.size / BOARD
+        firstRow = max(0, ceil(ABOVE - rect.y / step).toInt())
+        val across = spans(rect.x, step, BOARD, image.width)
+        val down = spans(rect.y - ABOVE * step, step, ABOVE + BOARD, image.height)
+        for (y in firstRow until ABOVE + BOARD) for (x in 0 until BOARD) {
+            var r = 0f; var g = 0f; var b = 0f; var all = 0f
+            for (i in 0 until down[y].weights.size) {
+                val row = (down[y].first + i) * image.width + across[x].first
+                for (j in across[x].weights.indices) {
+                    val w = down[y].weights[i] * across[x].weights[j]
+                    val p = image.pixels[row + j]
+                    r += w * (p shr 16 and 0xFF); g += w * (p shr 8 and 0xFF); b += w * (p and 0xFF); all += w
+                }
+            }
+            val at = y * BOARD + x
+            red[at] = (r / all + .5f).toInt(); green[at] = (g / all + .5f).toInt(); blue[at] = (b / all + .5f).toInt()
         }
     }
-    blocks += start..hits.last()
-    return blocks.maxBy { block -> block.sumOf { scores[it] } }
-}
 
-/** Find the square board drawn in the two square colours. */
-fun locate(image: RgbImage, light: DoubleArray, dark: DoubleArray): BoardRect? {
-    val (width, height, pixels) = Triple(image.width, image.height, image.pixels)
-    val boardColored = { p: Int -> near(p, light) || near(p, dark) }
-    val rowScores = DoubleArray(height) { y ->
-        var count = 0
-        var x = 0
-        while (x < width) {
-            if (boardColored(pixels[y * width + x])) count++
-            x += LOCATE_STRIDE
-        }
-        count.toDouble()
-    }
-    val rows = span(rowScores) ?: return null
-    val colScores = DoubleArray(width)
-    var y = rows.first
-    while (y <= rows.last) {
-        for (x in 0 until width) if (boardColored(pixels[y * width + x])) colScores[x]++
-        y += LOCATE_STRIDE
-    }
-    val cols = span(colScores) ?: return null
-    val boardHeight = rows.last - rows.first + 1
-    val boardWidth = cols.last - cols.first + 1
-    if (abs(boardHeight - boardWidth) > 0.03 * boardWidth || boardWidth < 80) return null
-    return BoardRect(cols.first, rows.first, pyRound((boardWidth + boardHeight) / 2.0))
-}
-
-// --- Pillow's BOX resize, both passes, with its 8-bit fixed-point rounding ----------------------------------------
-
-private const val PRECISION_BITS = 32 - 8 - 2
-
-private class Coefficients(val start: IntArray, val weights: Array<DoubleArray>)
-
-private fun coefficients(inSize: Int, outSize: Int): Coefficients {
-    val scale = inSize.toDouble() / outSize
-    val filterScale = max(scale, 1.0)
-    val support = 0.5 * filterScale
-    val start = IntArray(outSize)
-    val weights = Array(outSize) { out ->
-        val center = (out + 0.5) * scale
-        val first = max((center - support + 0.5).toInt(), 0)
-        val last = min((center + support + 0.5).toInt(), inSize)
-        start[out] = first
-        val k = DoubleArray(max(last - first, 0)) { i ->
-            val x = (i + first - center + 0.5) / filterScale
-            if (x > -0.5 && x <= 0.5) 1.0 else 0.0
-        }
-        val total = k.sum()
-        if (total != 0.0) for (i in k.indices) k[i] /= total
-        k
-    }
-    return Coefficients(start, weights)
-}
-
-private fun fixedPoint(k: DoubleArray) =
-    IntArray(k.size) { (if (k[it] < 0) -0.5 else 0.5).let { half -> (half + k[it] * (1 shl PRECISION_BITS)).toInt() } }
-
-private fun clip8(sum: Long): Int = when {
-    sum >= (1L shl PRECISION_BITS shl 8) -> 255
-    sum <= 0 -> 0
-    else -> (sum shr PRECISION_BITS).toInt()
-}
-
-/** An RGB image (three ints per pixel, 0-255) resized like Pillow's Image.resize(size, Image.BOX). */
-internal fun resize8(source: IntArray, width: Int, height: Int, outWidth: Int, outHeight: Int): IntArray {
-    val across = coefficients(width, outWidth)
-    val down = coefficients(height, outHeight)
-    val acrossK = across.weights.map(::fixedPoint)
-    val downK = down.weights.map(::fixedPoint)
-    val half = 1L shl (PRECISION_BITS - 1)
-    val wide = IntArray(outWidth * height * 3)
-    for (y in 0 until height) for (out in 0 until outWidth) for (c in 0 until 3) {
-        var sum = half
-        val k = acrossK[out]
-        for (i in k.indices) sum += source[(y * width + across.start[out] + i) * 3 + c].toLong() * k[i]
-        wide[(y * outWidth + out) * 3 + c] = clip8(sum)
-    }
-    val result = IntArray(outWidth * outHeight * 3)
-    for (out in 0 until outHeight) for (x in 0 until outWidth) for (c in 0 until 3) {
-        var sum = half
-        val k = downK[out]
-        for (i in k.indices) sum += wide[((down.start[out] + i) * outWidth + x) * 3 + c].toLong() * k[i]
-        result[(out * outWidth + x) * 3 + c] = clip8(sum)
-    }
-    return result
-}
-
-/** A one-channel float image resized like Pillow's BOX on mode "F". */
-internal fun resizeFloat(source: FloatArray, width: Int, height: Int, outWidth: Int, outHeight: Int): FloatArray {
-    val across = coefficients(width, outWidth)
-    val down = coefficients(height, outHeight)
-    val wide = FloatArray(outWidth * height)
-    for (y in 0 until height) for (out in 0 until outWidth) {
-        val k = across.weights[out]
-        var sum = 0.0
-        for (i in k.indices) sum += source[y * width + across.start[out] + i] * k[i]
-        wide[y * outWidth + out] = sum.toFloat()
-    }
-    val result = FloatArray(outWidth * outHeight)
-    for (out in 0 until outHeight) for (x in 0 until outWidth) {
-        val k = down.weights[out]
-        var sum = 0.0
-        for (i in k.indices) sum += wide[(down.start[out] + i) * outWidth + x] * k[i]
-        result[out * outWidth + x] = sum.toFloat()
-    }
-    return result
-}
-
-// --- squares ---------------------------------------------------------------------------------------------------
-
-/** The 64 squares, each at GRID x GRID, three ints per pixel. */
-internal fun cells(image: RgbImage, rect: BoardRect): List<IntArray> = (0 until 64).map { index ->
-    val (row, col) = index / 8 to index % 8
-    val top = rect.y + pyRound(row * rect.size / 8.0)
-    val bottom = rect.y + pyRound((row + 1) * rect.size / 8.0)
-    val left = rect.x + pyRound(col * rect.size / 8.0)
-    val right = rect.x + pyRound((col + 1) * rect.size / 8.0)
-    val (w, h) = right - left to bottom - top
-    val crop = IntArray(w * h * 3)
-    for (y in 0 until h) for (x in 0 until w) {
-        val p = image.pixels[(top + y) * image.width + left + x]
-        val at = (y * w + x) * 3
-        crop[at] = red(p); crop[at + 1] = green(p); crop[at + 2] = blue(p)
-    }
-    resize8(crop, w, h, GRID, GRID)
-}
-
-/** numpy's median: the mean of the two middle values when there is an even number. */
-private fun median(values: DoubleArray): Double {
-    val sorted = values.sortedArray()
-    val middle = sorted.size / 2
-    return if (sorted.size % 2 == 1) sorted[middle] else (sorted[middle - 1] + sorted[middle]) / 2
-}
-
-/** numpy's percentile with linear interpolation. */
-private fun percentile(values: DoubleArray, q: Double): Double {
-    val sorted = values.sortedArray()
-    val position = q / 100 * (sorted.size - 1)
-    val low = position.toInt()
-    val high = min(low + 1, sorted.size - 1)
-    return sorted[low] + (sorted[high] - sorted[low]) * (position - low)
-}
-
-private val RING: IntArray = run {
-    val ring = mutableListOf<Int>()
-    for (y in listOf(0, 1, GRID - 2, GRID - 1)) for (x in 0 until GRID) ring += y * GRID + x
-    for (y in 0 until GRID) for (x in listOf(0, 1)) ring += y * GRID + x
-    for (y in 0 until GRID) for (x in listOf(GRID - 2, GRID - 1)) ring += y * GRID + x
-    ring.toIntArray()
-}
-
-/** The square's colour: the median of its two-pixel border, where pieces seldom reach. */
-private fun background(cell: IntArray) = DoubleArray(3) { c -> median(DoubleArray(RING.size) { cell[RING[it] * 3 + c].toDouble() }) }
-
-private val KEEP: BooleanArray = run {
-    val c = pyRound(CORNER * GRID)
-    BooleanArray(GRID * GRID) { i ->
-        val (y, x) = i / GRID to i % GRID
-        !((y < c || y >= GRID - c) && (x < c || x >= GRID - c))
-    }
-}
-
-private fun difference(cell: IntArray, background: DoubleArray = background(cell)) = DoubleArray(GRID * GRID) { i ->
-    abs(cell[i * 3] - background[0]) + abs(cell[i * 3 + 1] - background[1]) + abs(cell[i * 3 + 2] - background[2])
-}
-
-/** Everything inside the piece's outline: the same on any square colour, even when the piece's body is nearly the
- *  colour of the square. The background reachable from the border is outside; the rest is the piece. */
-private fun silhouette(cell: IntArray, threshold: Double): BooleanArray {
-    val open = difference(cell).map { it <= threshold }.toBooleanArray()
-    val outside = BooleanArray(GRID * GRID)
-    val queue = ArrayDeque<Int>()
-    for (i in 0 until GRID * GRID) {
-        val (y, x) = i / GRID to i % GRID
-        if (open[i] && (y == 0 || y == GRID - 1 || x == 0 || x == GRID - 1)) {
-            outside[i] = true
-            queue += i
+    /** Blurs it a little, as the known pieces are: so the size that the board is shown at tells less. */
+    private fun soften(plane: IntArray) {
+        val from = plane.copyOf()
+        for (y in firstRow until ABOVE + BOARD) for (x in 0 until BOARD) {
+            fun at(dx: Int, dy: Int) = from[(y + dy).coerceIn(firstRow, ABOVE + BOARD - 1) * BOARD + (x + dx).coerceIn(0, BOARD - 1)]
+            plane[y * BOARD + x] = (at(-1, -1) + at(1, -1) + at(-1, 1) + at(1, 1) + 2 * (at(0, -1) + at(0, 1) + at(-1, 0) + at(1, 0)) + 4 * at(0, 0) + 8) / 16
         }
     }
-    while (queue.isNotEmpty()) {
-        val i = queue.removeFirst()
-        val (y, x) = i / GRID to i % GRID
-        for ((dy, dx) in listOf(-1 to 0, 1 to 0, 0 to -1, 0 to 1)) {
-            val (ny, nx) = y + dy to x + dx
-            if (ny !in 0 until GRID || nx !in 0 until GRID) continue
-            val n = ny * GRID + nx
-            if (open[n] && !outside[n]) {
-                outside[n] = true
-                queue += n
+
+    /** The colour of each square. */
+    val grounds = IntArray(64) { square -> groundOf(listOf(red, green, blue)) { origin(square) + it / SIDE * BOARD + it % SIDE } }
+
+    init {
+        listOf(red, green, blue).forEach(::soften)
+    }
+
+    /** The board this is, if it is one of the known. */
+    val board: KnownBoard? = knowledge.boards.map { board ->
+        board to (0 until 64).sumOf { min(60, min(apart(grounds[it], board.squares[it]), apart(grounds[it], between(board.squares[it], board.highlight)))) } / 64.0
+    }.minByOrNull { it.second }?.takeIf { it.second < 14 }?.first
+
+    /** Which squares are not the colour that their board has there. */
+    val marked: List<Boolean> = board?.let { known ->
+        List(64) { apart(grounds[it], known.squares[it]) > max(24, apart(known.squares[it], between(known.squares[it], known.highlight)) / 2) }
+    } ?: run {
+        fun kind(i: Int) = (i / 8 + i % 8) % 2
+        val usual = List(2) { k -> listOf(16, 8, 0).sumOf { shift -> (0 until 64).filter { kind(it) == k }.map { grounds[it] shr shift and 0xFF }.sorted()[16] shl shift } }
+        val off = IntArray(64) { apart(grounds[it], usual[kind(it)]) }
+        val rough = off.sorted()[48] // squares of a textured board differ by themselves
+        List(64) { off[it] > max(36, rough * 3) }
+    }
+
+    /** The empty board: of every pixel here, what it would be without a piece. */
+    val groundRed = IntArray(red.size)
+    val groundGreen = IntArray(red.size)
+    val groundBlue = IntArray(red.size)
+
+    init {
+        for ((plane, to) in listOf(groundRed, groundGreen, groundBlue).withIndex()) {
+            val shift = 16 - 8 * plane
+            for (square in 0 until 64) {
+                val own = grounds[square] shr shift and 0xFF
+                val usual = board?.let { it.squares[square] shr shift and 0xFF } ?: 0
+                for (i in 0 until SIDE * SIDE) {
+                    val (x, y) = square % 8 * SIDE + i % SIDE to square / 8 * SIDE + i / SIDE
+                    val grain = if (board == null) 0 else (board.grain(plane, x, y) - usual).let { if (marked[square]) it / 2 else it }
+                    to[(ABOVE + y) * BOARD + x] = (own + grain).coerceIn(0, 255)
+                }
+            }
+            for (i in 0 until ABOVE * BOARD) to[i] = to[ABOVE * BOARD + i % BOARD]
+            soften(to)
+        }
+    }
+
+    /** Where the board is by its known picture: raised edges or a frame may have led the finder a little off. */
+    fun aligned(): BoardRect {
+        if (board == null) return rect
+        /** How far this is from the picture moved by dx, dy and grown by that much, all in pixels of this view. */
+        fun off(dx: Int, dy: Int, grown: Int): Int {
+            val from = IntArray(BOARD) { it + ((it - BOARD / 2) * -grown / BOARD.toFloat()).roundToInt() }
+            var sum = 0
+            for (y in 8 until BOARD - 8 step 2) for (x in 8 until BOARD - 8) {
+                val (here, there) = (ABOVE + y) * BOARD + x to (ABOVE + from[y] - dy) * BOARD + from[x] - dx
+                sum += min(MOST, abs(red[here] - groundRed[there]) + abs(green[here] - groundGreen[there]) + abs(blue[here] - groundBlue[there]))
+            }
+            return sum
+        }
+        val now = off(0, 0, 0)
+        val (dx, dy) = (-5..5).flatMap { x -> (-5..5).map { x to it } }.minBy { (x, y) -> off(x, y, 0) }
+        val grown = (-4..4).minBy { off(dx, dy, it) }
+        if (off(dx, dy, grown) * 10 > now * 9) return rect // half a pixel either way is the fit's own error
+        val step = rect.size / BOARD
+        return BoardRect(rect.x + (dx - grown / 2.0) * step, rect.y + (dy - grown / 2.0) * step, rect.size + grown * step)
+    }
+
+    fun KnownBoard.grain(plane: Int, x: Int, y: Int): Int {
+        val by = SIDE / GRAIN
+        return picture[(plane * 8 * GRAIN + y / by) * 8 * GRAIN + x / by].toInt() and 0xFF
+    }
+
+    companion object {
+        fun origin(square: Int) = (ABOVE + square / 8 * SIDE) * BOARD + square % 8 * SIDE
+    }
+}
+
+internal fun view(image: RgbImage, rect: BoardRect, knowledge: Knowledge): View {
+    val found = aligned(image, rect, knowledge)
+    // A whole row or column at the edge that is not like the board may be beside it, when that is as dark or as light.
+    val (right, down) = found.beside() ?: return found
+    val step = rect.size / 8
+    val moved = found.rect.run { copy(x = x + right * step, y = y + down * step) }
+    if (moved.x < -step / 4 || moved.y < -step / 4 || moved.x + moved.size > image.width + step / 4 || moved.y + moved.size > image.height + step / 4) return found
+    return aligned(image, moved, knowledge).takeIf { it.beside() == null } ?: found
+}
+
+private fun aligned(image: RgbImage, rect: BoardRect, knowledge: Knowledge): View {
+    var view = View(image, rect, knowledge)
+    repeat(2) {
+        val aligned = view.aligned()
+        if (aligned == view.rect) return view
+        view = View(image, aligned, knowledge)
+    }
+    return view
+}
+
+/** Where to the board should move to leave out the edge that is not like the rest of it, if there is one. */
+internal fun View.beside(): Pair<Int, Int>? = listOf((1 to 0) to { i: Int -> i * 8 }, (-1 to 0) to { i: Int -> i * 8 + 7 }, (0 to 1) to { i: Int -> i }, (0 to -1) to { i: Int -> 56 + i })
+    .firstOrNull { (_, square) -> (0..7).count { marked[square(it)] } >= 7 }?.first
+
+/** One square as a set reads it. off: how far the best piece is from what is there, of 1 for every pixel being wrong;
+ *  margin: how much farther the next best is; empty: how far an empty square is. */
+internal class Seen(val symbol: Char?, val off: Double, val margin: Double, val empty: Double)
+
+internal class Match(val set: PieceSet, val seen: List<Seen>) { val off = seen.sumOf { it.off } }
+
+/** The board as if its pieces were of that set. step: 2 looks at every other pixel each way. */
+internal fun match(view: View, set: PieceSet, step: Int): Match {
+    val covered = BooleanArray(view.red.size) // by the heads of tall pieces in the row below
+    val seen = arrayOfNulls<Seen>(64)
+    for (square in 63 downTo 0) { // from the bottom: what stands there is in front
+        val origin = View.origin(square)
+        fun emptyOff(at: Int) = min(MOST, abs(view.red[at] - view.groundRed[at]) + abs(view.green[at] - view.groundGreen[at]) + abs(view.blue[at] - view.groundBlue[at]))
+        var pixels = 0
+        var empty = 0
+        for (y in 0 until SIDE step step) for (x in 0 until SIDE step step) {
+            val at = origin + y * BOARD + x
+            if (covered[at]) continue
+            pixels++
+            empty += emptyOff(at)
+        }
+        val all = (pixels * MOST).toDouble().coerceAtLeast(1.0)
+        if (empty / all < 0.004) { seen[square] = Seen(null, 0.0, 1.0, 0.0); continue }
+        val off = IntArray(LETTERS.length + 1) // of each piece, then of none
+        off[LETTERS.length] = empty
+        for (k in LETTERS.indices) {
+            val sprite = set.sprites[k]
+            var sum = 0
+            for (y in min(0, SIDE - sprite.height) until SIDE step step) {
+                val line = origin + y * BOARD
+                if (line < view.firstRow * BOARD) continue
+                val row = (y - SIDE + sprite.height) * SIDE
+                for (x in 0 until SIDE step step) {
+                    val at = line + x
+                    if (covered[at]) continue
+                    if (row < 0) { // a low one leaves the top of its square as it is
+                        sum += emptyOff(at)
+                        continue
+                    }
+                    val i = row + x
+                    val opacity = sprite.opacity(i)
+                    if (y < 0 && opacity < 128) continue
+                    val through = 255 - opacity
+                    val here = min(MOST, abs(view.red[at] - sprite.red(i) - view.groundRed[at] * through / 255) +
+                        abs(view.green[at] - sprite.green(i) - view.groundGreen[at] * through / 255) +
+                        abs(view.blue[at] - sprite.blue(i) - view.groundBlue[at] * through / 255))
+                    // Over the square there may be another piece: what fits there speaks for this one, what does not against.
+                    sum += if (y < 0) here - MOST / 3 else here
+                }
+            }
+            off[k] = sum
+        }
+        val piece = off.indices.minBy { off[it] }
+        val best = off[piece]
+        val next = off.indices.filter { it != piece }.minOf { off[it] }
+        seen[square] = Seen(LETTERS.getOrNull(piece), best / all, (next - best) / all, empty / all)
+        if (piece == LETTERS.length) continue
+        val sprite = set.sprites[piece]
+        for (y in 0 until sprite.height - SIDE) for (x in 0 until SIDE) {
+            val at = origin + (y + SIDE - sprite.height) * BOARD + x
+            if (at >= 0 && sprite.opacity(y * SIDE + x) > 24) covered[at] = true
+        }
+    }
+    return Match(set, seen.map { it!! })
+}
+
+internal fun bestMatch(view: View, knowledge: Knowledge): Match =
+    knowledge.sets.parallelStream().map { match(view, it, 2) }.collect(Collectors.toList()).sortedBy { it.off }.take(4).map { match(view, it.set, 1) }.minBy { it.off }
+
+// --- what is sure, and the rest of what a board shows ---------------------------------------------------------------
+
+// Measured on thousands of drawn boards: no known set was read wrong with these.
+private const val CLEAR = 0.012 // how much farther the next best piece must be, over the whole square
+private const val CLEARER = 0.05 // and how much more when the set as a whole fits badly
+private const val EXPLAINED = 0.92 // of what an empty square would leave unexplained, the most a piece may
+
+/** The position on the screen. */
+fun read(image: RgbImage, knowledge: Knowledge): Reading {
+    val rect = findBoard(image, knowledge) ?: throw ReadError("No whole chessboard found on the screen")
+    val view = view(image, rect, knowledge)
+    if (view.beside() != null) throw ReadError("No whole chessboard found on the screen")
+    val match = bestMatch(view, knowledge)
+    match.doubt()?.let { square ->
+        throw ReadError("Unsure about the square ${square / 8 + 1} from the top, ${square % 8 + 1} from the left: is something drawn over the board?")
+    }
+    val symbols = match.seen.map { it.symbol }
+    if (!possible(symbols)) throw ReadError("These pieces can't be told apart for sure")
+    return Reading(highlights(view.marked(match), symbols).mapIndexed { i, marked -> Square(symbols[i], marked) },
+        flipped(image, view.rect, knowledge) ?: flippedByPlay(symbols), view.rect, match.set.name)
+}
+
+/** The square this set is least sure of, if that is not sure enough; null if all are. */
+internal fun Match.doubt(): Int? {
+    val pieces = seen.filter { it.symbol != null }
+    val unexplained = pieces.sumOf { it.off } / pieces.sumOf { it.empty }.coerceAtLeast(1e-6)
+    val clear = CLEAR + CLEARER * max(0.0, unexplained - 0.3)
+    return (0 until 64).filter { seen[it].margin < clear || seen[it].symbol != null && seen[it].off > EXPLAINED * seen[it].empty }.minByOrNull { seen[it].margin }
+}
+
+/** Whether a game can have these: one king each, no more than 16 pieces and 8 pawns a side, no pawn on the last rows. */
+internal fun possible(symbols: List<Char?>) = listOf(symbols.map { it?.takeIf(Char::isUpperCase)?.lowercaseChar() }, symbols.map { it?.takeIf(Char::isLowerCase) }).all { side ->
+    side.count { it == 'k' } == 1 && side.count { it == 'p' } <= 8 && side.count { it != null } <= 16 && side.withIndex().none { (i, it) -> it == 'p' && i / 8 in setOf(0, 7) }
+}
+
+private fun apart(a: Int, b: Int) = abs((a shr 16 and 0xFF) - (b shr 16 and 0xFF)) + abs((a shr 8 and 0xFF) - (b shr 8 and 0xFF)) + abs((a and 0xFF) - (b and 0xFF))
+internal fun between(a: Int, b: Int): Int = listOf(16, 8, 0).sumOf { (((a shr it and 0xFF) + (b shr it and 0xFF)) / 2) shl it }
+
+/** Which squares are not as their board has them, judged by what the pieces leave free. */
+internal fun View.marked(match: Match): List<Boolean> {
+    val board = board ?: return marked
+    val plain = IntArray(64)
+    val lit = IntArray(64)
+    for (square in 0 until 64) {
+        val sprite = match.seen[square].symbol?.let { match.set.sprites[LETTERS.indexOf(it)] }
+        val front = match.seen.getOrNull(square + 8)?.symbol?.let { match.set.sprites[LETTERS.indexOf(it)] } // its head may reach in here
+        val asPlain = mutableListOf<Int>()
+        val asLit = mutableListOf<Int>()
+        for (i in 0 until SIDE * SIDE) {
+            val (x, y) = i % SIDE to i / SIDE
+            if (x !in 2..29 || y !in 2..29) continue // the next square's colour runs into this one
+            fun Sprite.covers(row: Int) = row >= 0 && opacity(row * SIDE + x) > 4
+            if (sprite?.covers(y - SIDE + sprite.height) == true || front?.covers(y - 2 * SIDE + front.height) == true) continue
+            val at = View.origin(square) + y * BOARD + x
+            var (toPlain, toLit) = 0 to 0
+            for ((plane, seen) in listOf(red, green, blue).withIndex()) {
+                val there = board.grain(plane, square % 8 * SIDE + x, square / 8 * SIDE + y)
+                toPlain += abs(seen[at] - there)
+                toLit += abs(seen[at] - (there + (board.highlight shr 16 - 8 * plane and 0xFF)) / 2)
+            }
+            asPlain += toPlain; asLit += toLit
+        }
+        // The middle one: an arrow across the square does not count.
+        plain[square] = asPlain.apply { sort() }.getOrElse(asPlain.size / 2) { 0 }
+        lit[square] = asLit.apply { sort() }.getOrElse(asLit.size / 2) { 0 }
+    }
+    val rough = List(2) { kind -> (0 until 64).filter { (it / 8 + it % 8) % 2 == kind }.map { plain[it] }.sorted()[12] }
+    // Another colour than the board's own also marks.
+    return List(64) { lit[it] < plain[it] * 0.8 && plain[it] > rough[(it / 8 + it % 8) % 2] * 1.3 || plain[it] > max(45, 3 * rough[(it / 8 + it % 8) % 2]) }
+}
+
+/** The squares of the last move. */
+internal fun highlights(marked: List<Boolean>, symbols: List<Char?>): List<Boolean> {
+    // A king in check is red: that is no move.
+    val squares = marked.indices.filter { marked[it] }
+    val kings = squares.filter { symbols[it]?.lowercaseChar() == 'k' }
+    return if (squares.size == 3 && kings.size == 1) marked.mapIndexed { i, it -> it && i != kings[0] } else marked
+}
+
+// --- which side is at the bottom -------------------------------------------------------------------------------------
+
+private const val CORNER = 20 // pixels that the corner of a square is looked at with
+private const val PART = 0.36 // how much of the square that is
+
+/** From the coordinates: the digits up the left or right side, or the letters along the bottom, each in the same corner of
+ *  its square and of the same size. All eight are compared together, so each may be faint. */
+internal fun flipped(image: RgbImage, rect: BoardRect, knowledge: Knowledge): Boolean? {
+    for ((cells, names) in listOf(List(8) { it * 8 } to "87654321", List(8) { it * 8 + 7 } to "87654321", List(8) { 56 + it } to "abcdefgh")) {
+        var best = 0.0
+        var other = 0.0
+        var turned = false
+        for (corner in 0..3) {
+            val corners = cells.map { corner(image, rect, it, corner % 2 == 1, corner / 2 == 1) }
+            for (font in knowledge.glyphs.chunked(16)) {
+                val glyphs = font.associateBy { it.letter }
+                for (height in 6..14) {
+                    val straight = names.mapIndexed { i, name -> likeness(corners[i], glyphs.getValue(name), height) }
+                    val reversed = names.reversed().mapIndexed { i, name -> likeness(corners[i], glyphs.getValue(name), height) }
+                    for (place in 0 until CORNER * CORNER) {
+                        fun sum(all: List<FloatArray>): Double { // dark on light squares and light on dark ones, or the other way round
+                            var even = 0f; var odd = 0f
+                            for (i in 0..7) if (i % 2 == 0) even += all[i][place] else odd += all[i][place]
+                            return (abs(even) + abs(odd)) / 8.0
+                        }
+                        val (a, b) = sum(straight) to sum(reversed)
+                        if (a > best) { if (turned) other = best; best = a; turned = false } else if (turned && a > other) other = a
+                        if (b > best) { if (!turned) other = best; best = b; turned = true } else if (!turned && b > other) other = b
+                    }
+                }
             }
         }
+        if (best > 0.5 && best - other > 0.08) return turned
     }
-    return BooleanArray(GRID * GRID) { !outside[it] }
+    return null
 }
 
-/** Piece shape and shading, independent of the square's colour or highlight: 2 x GRID x GRID values. */
-private fun describe(cell: IntArray, threshold: Double): DoubleArray {
-    val shape = silhouette(cell, threshold)
-    val descriptor = DoubleArray(2 * GRID * GRID)
-    for (i in 0 until GRID * GRID) {
-        if (!(shape[i] && KEEP[i])) continue
-        descriptor[i] = 1.0
-        descriptor[GRID * GRID + i] = (cell[i * 3] + cell[i * 3 + 1] + cell[i * 3 + 2]) / 3.0 / 255
+/** A corner of a square, CORNER x CORNER, as its brightness. */
+private fun corner(image: RgbImage, rect: BoardRect, square: Int, right: Boolean, bottom: Boolean): FloatArray {
+    val side = rect.size / 8
+    val (x, y) = rect.x + (square % 8 + if (right) 1 - PART else 0.0) * side to rect.y + (square / 8 + if (bottom) 1 - PART else 0.0) * side
+    val step = PART * side / CORNER
+    return FloatArray(CORNER * CORNER) { i ->
+        val (x0, y0) = (x + i % CORNER * step).toInt().coerceIn(0, image.width - 1) to (y + i / CORNER * step).toInt().coerceIn(0, image.height - 1)
+        val (x1, y1) = max(x0, min(image.width, (x + (i % CORNER + 1) * step).toInt()) - 1) to max(y0, min(image.height, (y + (i / CORNER + 1) * step).toInt()) - 1)
+        var sum = 0
+        for (py in y0..y1) for (px in x0..x1) image.pixels[py * image.width + px].let { sum += (it shr 16 and 0xFF) + (it shr 8 and 0xFF) + (it and 0xFF) }
+        sum.toFloat() / ((x1 - x0 + 1) * (y1 - y0 + 1))
     }
-    return descriptor
 }
 
-private fun pieceArea(descriptor: DoubleArray): Double {
-    var sum = 0.0
-    for (i in 0 until GRID * GRID) sum += descriptor[i]
-    return sum / (GRID * GRID)
-}
-
-private fun colorDistance(a: DoubleArray, b: DoubleArray) = abs(a[0] - b[0]) + abs(a[1] - b[1]) + abs(a[2] - b[2])
-
-// --- learning and reading ------------------------------------------------------------------------------------------
-
-/** Learn a board from a screenshot of the standard start position, white at the bottom. */
-fun calibrate(image: RgbImage): Profile {
-    val counts = IntArray(4096)
-    for (y in 0 until image.height step 4) for (x in 0 until image.width step 4) {
-        val p = image.pixels[y * image.width + x]
-        counts[red(p) / 16 * 256 + green(p) / 16 * 16 + blue(p) / 16]++
-    }
-    val common = (0 until 4096).sortedWith(compareBy({ -counts[it] }, { it })).take(8).map { code ->
-        doubleArrayOf((code / 256) * 16 + 8.0, (code / 16 % 16) * 16 + 8.0, (code % 16) * 16 + 8.0)
-    }
-    for (i in common.indices) for (j in i + 1 until common.size) {
-        val (first, second) = common[i] to common[j]
-        val (lightGuess, darkGuess) = if (second.sum() > first.sum()) second to first else first to second
-        val light = refine(image, lightGuess)
-        val dark = refine(image, darkGuess)
-        val rect = locate(image, light, dark) ?: continue
-        val cells = cells(image, rect)
-        val empty = cells.subList(16, 48).flatMap { cell ->
-            val diff = difference(cell)
-            (0 until GRID * GRID).filter { KEEP[it] }.map { diff[it] }
-        }.toDoubleArray()
-        val threshold = max(FOREGROUND_DIFF, NOISE_HEADROOM * percentile(empty, 99.9))
-        if (!isStartPosition(cells, light, dark, threshold)) continue
-        val samples = mutableMapOf<Char, MutableList<DoubleArray>>()
-        cells.forEachIndexed { index, cell ->
-            START_ROWS[index / 8].getOrNull(index % 8)?.let { samples.getOrPut(it) { mutableListOf() } += describe(cell, threshold) }
+/** How a glyph of that height correlates with each place of a corner, by the place of its top left: from -1 to 1. */
+private fun likeness(corner: FloatArray, glyph: Glyph, height: Int): FloatArray {
+    val width = max(1, Math.round(glyph.aspect * height))
+    val out = FloatArray(CORNER * CORNER)
+    val (w, h) = width + 2 to height + 2 // with a border, which has to be empty
+    val ink = FloatArray(w * h) { i ->
+        val (x, y) = i % w - 1 to i / w - 1
+        if (x !in 0 until width || y !in 0 until height) return@FloatArray 0f
+        var sum = 0; var count = 0
+        for (gy in y * GLYPH / height..max(y * GLYPH / height, (y + 1) * GLYPH / height - 1)) for (gx in x * GLYPH / width..max(x * GLYPH / width, (x + 1) * GLYPH / width - 1)) {
+            sum += glyph.ink[gy * GLYPH + gx].toInt() and 0xFF; count++
         }
-        val templates = samples.mapValues { (_, found) ->
-            DoubleArray(found[0].size) { i -> found.sumOf { it[i] } / found.size }
+        sum / (255f * count)
+    }
+    val mean = ink.average().toFloat()
+    var own = 0f
+    for (i in ink.indices) { ink[i] -= mean; own += ink[i] * ink[i] }
+    for (y in 0..CORNER - h) for (x in 0..CORNER - w) {
+        var sum = 0f; var squares = 0f; var product = 0f
+        for (gy in 0 until h) for (gx in 0 until w) {
+            val v = corner[(y + gy) * CORNER + x + gx]
+            sum += v; squares += v * v; product += v * ink[gy * w + gx]
         }
-        return Profile(light, dark, rect, templates, threshold, learnLabels(image, rect, light, dark))
+        val spread = squares - sum * sum / (w * h)
+        if (spread > 40f * w * h / 10) out[y * CORNER + x] = product / kotlin.math.sqrt(own * spread)
     }
-    throw ReadError("The screen doesn't show a new game's start position with white at the bottom. " +
-        "Learning needs exactly that; it's only needed once per app or board theme.")
+    return out
 }
 
-/** Exact colour from the quantized guess: the median of the pixels near it. */
-private fun refine(image: RgbImage, color: DoubleArray): DoubleArray {
-    val histograms = Array(3) { IntArray(256) }
-    var count = 0
-    for (p in image.pixels) {
-        if (distance(p, color) >= 48) continue
-        histograms[0][red(p)]++; histograms[1][green(p)]++; histograms[2][blue(p)]++
-        count++
-    }
-    if (count == 0) return color
-    return DoubleArray(3) { c ->
-        fun nth(n: Int): Int {
-            var seen = 0
-            for (v in 0 until 256) {
-                seen += histograms[c][v]
-                if (seen > n) return v
-            }
-            return 255
-        }
-        if (count % 2 == 1) nth(count / 2).toDouble() else (nth(count / 2 - 1) + nth(count / 2)) / 2.0
-    }
-}
-
-private fun isStartPosition(cells: List<IntArray>, light: DoubleArray, dark: DoubleArray, threshold: Double): Boolean {
-    cells.forEachIndexed { index, cell ->
-        val (row, col) = index / 8 to index % 8
-        val expected = if ((row + col) % 2 == 0) light else dark
-        if (colorDistance(background(cell), expected) > COLOR_TOLERANCE) return false
-        val hasPiece = pieceArea(describe(cell, threshold)) >= EMPTY_BELOW
-        if (hasPiece != (row in listOf(0, 1, 6, 7))) return false
-    }
-    return true
-}
-
-fun read(image: RgbImage, profile: Profile): Reading {
-    val rect = locate(image, profile.light, profile.dark) ?: profile.rect
-    if (rect.x + rect.size > image.width || rect.y + rect.size > image.height) throw ReadError("No board found on the screen")
-    val squares = cells(image, rect).mapIndexed { index, cell ->
-        val background = background(cell)
-        val highlighted = min(colorDistance(background, profile.light), colorDistance(background, profile.dark)) > COLOR_TOLERANCE
-        val descriptor = describe(cell, profile.threshold)
-        if (pieceArea(descriptor) < EMPTY_BELOW) return@mapIndexed Square(null, highlighted)
-        val distances = profile.templates.map { (symbol, template) ->
-            var sum = 0.0
-            for (i in descriptor.indices) sum += abs(descriptor[i] - template[i])
-            sum / descriptor.size to symbol
-        }.sortedBy { it.first }
-        val (best, symbol) = distances[0]
-        if (best > MATCH_MAX || distances[1].first - best < MATCH_MARGIN) {
-            val name = "${'a' + index % 8}${8 - index / 8}"
-            throw ReadError("Unsure about the piece on the screen square $name (as if white were at the bottom): " +
-                "is something drawn over the board?")
-        }
-        Square(symbol, highlighted)
-    }
-    return Reading(squares, labelsFlipped(image, rect, profile), rect)
-}
-
-// --- coordinate labels ---------------------------------------------------------------------------------------------
-// The rank numbers in the top-left corner of the left column's squares tell which side is at the bottom. They can be
-// faint (on wood about as strong as the grain), so they are found by their own colour, learned from the empty middle
-// rows of the start position, and compared as shapes.
-
-private const val LABEL_REGION = 0.3 // the labels lie in this top-left part of a square
-const val LABEL_SIZE = 24
-private const val FLIP_MARGIN = 0.15 // mean evidence needed to call the orientation; less and the user's setting decides
-private val MIDDLE_ROWS = 2..5 // empty at the start, so their labels are learned clean
-
-private class Patch(val width: Int, val height: Int, val rgb: DoubleArray)
-
-private fun cornerPatch(image: RgbImage, rect: BoardRect, row: Int): Patch {
-    val square = rect.size / 8.0
-    val top = pyRound(rect.y + row * square)
-    val bottom = pyRound(rect.y + (row + LABEL_REGION) * square)
-    val left = pyRound(rect.x.toDouble())
-    val right = pyRound(rect.x + LABEL_REGION * square)
-    val (w, h) = right - left to bottom - top
-    val rgb = DoubleArray(w * h * 3)
-    for (y in 0 until h) for (x in 0 until w) {
-        val p = image.pixels[(top + y) * image.width + left + x]
-        val at = (y * w + x) * 3
-        rgb[at] = red(p).toDouble(); rgb[at + 1] = green(p).toDouble(); rgb[at + 2] = blue(p).toDouble()
-    }
-    return Patch(w, h, rgb)
-}
-
-private fun squareColor(light: DoubleArray, dark: DoubleArray, row: Int) = if (row % 2 == 0) light else dark // light at the top-left either way
-
-private fun patchDistance(patch: Patch, i: Int, color: DoubleArray) =
-    abs(patch.rgb[i * 3] - color[0]) + abs(patch.rgb[i * 3 + 1] - color[1]) + abs(patch.rgb[i * 3 + 2] - color[2])
-
-/** Pixels nearer the label colour than the square colour, at a fixed size, without isolated texture specks. */
-private fun labelShape(image: RgbImage, rect: BoardRect, row: Int, light: DoubleArray, dark: DoubleArray,
-                       labelColors: Array<DoubleArray>): BooleanArray {
-    val patch = cornerPatch(image, rect, row)
-    val own = squareColor(light, dark, row)
-    val label = labelColors[row % 2]
-    val near = FloatArray(patch.width * patch.height) { i -> if (patchDistance(patch, i, label) < patchDistance(patch, i, own)) 1f else 0f }
-    val small = resizeFloat(near, patch.width, patch.height, LABEL_SIZE, LABEL_SIZE)
-    val shape = BooleanArray(small.size) { small[it] > 0.5f }
-    return BooleanArray(shape.size) { i ->
-        if (!shape[i]) return@BooleanArray false
-        val (y, x) = i / LABEL_SIZE to i % LABEL_SIZE
-        var neighbours = 0
-        for (dy in -1..1) for (dx in -1..1) {
-            val (ny, nx) = y + dy to x + dx
-            if (ny in 0 until LABEL_SIZE && nx in 0 until LABEL_SIZE && shape[ny * LABEL_SIZE + nx]) neighbours++
-        }
-        neighbours - 1 >= 2 // strokes keep their neighbours; specks have none
-    }
-}
-
-/** Label colours, the eight rank shapes and the digits' box, or null if the board draws no coordinates. */
-private fun learnLabels(image: RgbImage, rect: BoardRect, light: DoubleArray, dark: DoubleArray): Labels? {
-    val byParity = mapOf(0 to mutableListOf<DoubleArray>(), 1 to mutableListOf())
-    for (row in MIDDLE_ROWS) {
-        val patch = cornerPatch(image, rect, row)
-        val own = squareColor(light, dark, row)
-        val distances = DoubleArray(patch.width * patch.height) { patchDistance(patch, it, own) }
-        val cut = percentile(distances, 95.0)
-        for (i in distances.indices) if (distances[i] >= cut) byParity.getValue(row % 2) += patch.rgb.copyOfRange(i * 3, i * 3 + 3)
-    }
-    val colors = Array(2) { parity ->
-        val pixels = byParity.getValue(parity)
-        DoubleArray(3) { c -> median(DoubleArray(pixels.size) { pixels[it][c] }) }
-    }
-    // A label must differ from its square: otherwise these are just the most textured pixels.
-    for (parity in 0..1) if (colorDistance(colors[parity], squareColor(light, dark, parity)) < COLOR_TOLERANCE) return null
-    val shapes = Array(8) { row -> labelShape(image, rect, row, light, dark, colors) }
-    val ys = mutableListOf<Int>()
-    val xs = mutableListOf<Int>()
-    for (i in 0 until LABEL_SIZE * LABEL_SIZE) {
-        if (MIDDLE_ROWS.count { shapes[it][i] } >= 2) { // where digits are; stray texture is not shared
-            ys += i / LABEL_SIZE
-            xs += i % LABEL_SIZE
-        }
-    }
-    if (ys.size < 10) return null
-    val box = intArrayOf(max(ys.min() - 2, 0), ys.max() + 3, max(xs.min() - 2, 0), xs.max() + 3)
-    return Labels(colors, shapes, box)
-}
-
-private fun labelsFlipped(image: RgbImage, rect: BoardRect, profile: Profile): Boolean? {
-    val labels = profile.labels ?: return null
-    val (top, bottom, left, right) = labels.box.map { min(it, LABEL_SIZE) }
-    fun overlap(a: BooleanArray, b: BooleanArray): Double {
-        var both = 0
-        var either = 0
-        for (y in top until bottom) for (x in left until right) {
-            val (p, q) = a[y * LABEL_SIZE + x] to b[y * LABEL_SIZE + x]
-            if (p && q) both++
-            if (p || q) either++
-        }
-        return both.toDouble() / max(either, 1)
-    }
-    val evidence = MIDDLE_ROWS.map { row -> // a label shows its own rank, or the mirrored one when the board is turned
-        val seen = labelShape(image, rect, row, profile.light, profile.dark, labels.colors)
-        overlap(seen, labels.ranks[row]) - overlap(seen, labels.ranks[7 - row])
-    }
-    val score = evidence.average() // positive: white at the bottom
-    if (abs(score) < FLIP_MARGIN) return null
-    return score < 0
+/** From where the pieces are, if that leaves no doubt: most pawns, and the armies far on their own sides. */
+internal fun flippedByPlay(symbols: List<Char?>): Boolean? {
+    fun rows(white: Boolean) = symbols.indices.filter { symbols[it]?.isUpperCase() == white && symbols[it] != null }.map { it / 8 }
+    if (symbols.count { it?.lowercaseChar() == 'p' } < 8) return null
+    val apart = rows(true).average() - rows(false).average()
+    return if (abs(apart) > 2.5) apart < 0 else null
 }

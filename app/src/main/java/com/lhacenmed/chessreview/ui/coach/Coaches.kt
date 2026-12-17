@@ -14,6 +14,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -39,9 +41,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.lhacenmed.chessreview.R
-import com.lhacenmed.chessreview.look.titled
 import com.lhacenmed.chessreview.settings.Settings
 import com.lhacenmed.chessreview.ui.design.Green
+import com.lhacenmed.chessreview.ui.design.Type
 import com.lhacenmed.chessreview.ui.design.palette
 import com.lhacenmed.chessreview.ui.settings.Change
 import java.io.File
@@ -49,22 +51,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-// The coach's picture: the app's own, one of assets/coaches, or one from the phone.
-private const val FOLDER = "coaches"
+// The coach's picture: Levy's, the app's own, or one from the phone.
+private const val FINN = "finn"
 private const val OWN = "own-" // and when it was chosen: the name of its file
 
-/** The picture a setting names, or the app's own if it is not there. */
+/** The picture a setting names, or Levy's if it is not there. */
 @Composable
 fun coachPicture(id: String): Painter {
     val context = LocalContext.current
-    val image = remember(id) {
-        runCatching {
-            if (id.startsWith(OWN)) BitmapFactory.decodeFile(File(context.filesDir, id).path)
-            else if (id.isNotEmpty()) context.assets.open("$FOLDER/$id.webp").use(BitmapFactory::decodeStream)
-            else null
-        }.getOrNull()?.let { BitmapPainter(it.asImageBitmap()) }
+    if (id == FINN) return painterResource(R.drawable.coach)
+    return remember(id) {
+        val own = if (id.startsWith(OWN)) BitmapFactory.decodeFile(File(context.filesDir, id).path) else null
+        BitmapPainter((own ?: context.assets.open("coaches/levy.webp").use(BitmapFactory::decodeStream)).asImageBitmap())
     }
-    return image ?: painterResource(R.drawable.coach)
 }
 
 /** The pictures to choose from, and a place to add one's own. */
@@ -73,17 +72,18 @@ fun coachPicture(id: String): Painter {
 fun Coaches(settings: Settings, change: Change) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val others = remember { context.assets.list(FOLDER).orEmpty().map { it.substringBeforeLast('.') }.sorted() }
     val pick = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
         if (uri != null) scope.launch { withContext(Dispatchers.IO) { keep(context, uri) }?.let { own -> change { it.copy(coachImage = own) } } }
     }
     val own = settings.coachImage.takeIf { it.startsWith(OWN) }
     FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp)) {
-        for ((id, name) in listOf("" to "Coach") + others.map { it to titled(it) } + listOfNotNull(own?.let { it to "Your picture" })) {
+        for ((id, name) in listOfNotNull("" to "Levy", own?.let { it to "Yours" }, FINN to "Finn")) {
             val on = id == settings.coachImage
-            Image(coachPicture(id), name, Modifier.size(76.dp).border(3.dp, if (on) Green else Color.Transparent, RoundedCornerShape(12.dp))
-                .clip(RoundedCornerShape(12.dp)).selectable(on, role = Role.RadioButton) { change { it.copy(coachImage = id) } }
-                .padding(5.dp).clip(RoundedCornerShape(8.dp)).background(palette.selected), contentScale = ContentScale.Crop)
+            Column(Modifier.clip(RoundedCornerShape(12.dp)).selectable(on, role = Role.RadioButton) { change { it.copy(coachImage = id) } }, horizontalAlignment = Alignment.CenterHorizontally) {
+                Image(coachPicture(id), null, Modifier.size(76.dp).border(3.dp, if (on) Green else Color.Transparent, RoundedCornerShape(12.dp))
+                    .padding(5.dp).clip(RoundedCornerShape(8.dp)).background(palette.selected), contentScale = ContentScale.Crop)
+                Text(name, style = Type.label, color = if (on) palette.textPrimary else palette.textSecondary, modifier = Modifier.padding(vertical = 4.dp))
+            }
         }
         Box(Modifier.size(76.dp).padding(5.dp).clip(RoundedCornerShape(8.dp)).background(palette.selected)
             .clickable(role = Role.Button) { pick.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }

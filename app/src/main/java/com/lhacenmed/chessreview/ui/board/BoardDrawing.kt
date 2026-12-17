@@ -63,10 +63,10 @@ class Marks(val squares: Map<Int, Color> = emptyMap(), val arrows: List<Arrow> =
 enum class Ending(val label: String, val color: Color, val icon: Int?) {
     WON("Winner", Color(0xFF7EB84B), R.drawable.end_crown),
     MATED("Checkmate", Color(0xFFDE2729), R.drawable.end_mate),
-    RESIGNED("Resigned", Color(0xFFDE2729), R.drawable.end_flag),
+    RESIGNED("Resign", Color(0xFFDE2729), R.drawable.end_flag),
     OUT_OF_TIME("Timeout", Color(0xFFDE2729), R.drawable.end_clock),
-    LEFT("Abandoned", Color(0xFFDE2729), R.drawable.end_flag),
-    LOST("Lost", Color(0xFFDE2729), R.drawable.end_flag),
+    LEFT("Abandon", Color(0xFFDE2729), R.drawable.end_door),
+    LOST("Lost", Color(0xFFDE2729), R.drawable.end_mate),
     DREW("Draw", Color(0xFF484843), null),
 }
 

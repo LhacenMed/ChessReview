@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -240,7 +241,8 @@ fun TitleBadge(title: String) = Text(title, style = Type.label.copy(fontWeight =
 
 /** A player beside the board: who, how strong, and the time they had left. below: what there is to say under that. */
 @Composable
-private fun PlayerBar(player: Player?, name: String, rating: Int, clock: String?, white: Boolean, lost: Boolean, below: @Composable () -> Unit) {
+private fun PlayerBar(player: Player?, name: String, rating: Int, clock: String?, white: Boolean, lost: Boolean, below: @Composable () -> Unit) = BoxWithConstraints {
+    val roomy = maxWidth > 300.dp // beside the board, the name comes first
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
         Avatar(player?.avatar, 32.dp, corners = 0.dp)
         Column(Modifier.weight(1f)) {
@@ -249,13 +251,15 @@ private fun PlayerBar(player: Player?, name: String, rating: Int, clock: String?
                 player?.title?.let { TitleBadge(it) }
                 Text(name, style = NAME, color = palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (rating > 0) Text("($rating)", style = NAME.copy(fontWeight = FontWeight.Normal), color = palette.textMuted, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
-                player?.country?.let { Hint(countryName(it)) { Flag(it) } }
-                Flair(player)
+                if (roomy) {
+                    player?.country?.let { Hint(countryName(it)) { Flag(it) } }
+                    Flair(player)
+                }
             }
             Row(Modifier.height(18.4.dp), verticalAlignment = Alignment.CenterVertically) { below() }
         }
         // Each side's own colour, all along; dimmed for the one who lost.
-        if (clock != null) Box(Modifier.size(106.dp, 34.dp).alpha(if (lost) 0.45f else 1f).clip(RoundedCornerShape(4.dp)).background(if (white) Color.White else Color(0xFF1C1B19)).padding(end = 22.dp), Alignment.CenterEnd) {
+        if (clock != null) Box(Modifier.size(if (roomy) 106.dp else 72.dp, 34.dp).alpha(if (lost) 0.45f else 1f).clip(RoundedCornerShape(4.dp)).background(if (white) Color.White else Color(0xFF1C1B19)).padding(end = if (roomy) 22.dp else 10.dp), Alignment.CenterEnd) {
             Text(clock, style = Type.body.copy(fontSize = 16.2.sp), maxLines = 1, color = if (white) Color(0xFF2F2D2A) else Color.White)
         }
     }

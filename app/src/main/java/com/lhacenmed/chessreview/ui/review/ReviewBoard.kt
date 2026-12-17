@@ -211,12 +211,12 @@ fun ReviewBoard(open: OpenGame, report: GameReport, settings: Settings, sounds: 
     val marks = when {
         aside?.told != null -> {
             val best = MoveClass.BEST.takeIf { aside.told.best && aside.at == aside.told.from + 1 }
-            Marks(moveTint(shown.move, best, look.theme), badge = best?.takeIf { settings.badges }?.let { toSquare(shown.move!!) to it })
+            Marks(moveTint(shown.move, best, look.theme), badge = best?.takeIf { settings.badges }?.let { toSquare(shown.move!!) to it }, endings = endings(shown))
         }
         aside?.asking == true -> Marks(if (aside.hint) evalOf(shown)?.best?.let { mapOf(fromSquare(it) to ReplySquare) }.orEmpty() else emptyMap())
         aside != null -> Marks(moveTint(shown.move, verdict, look.theme),
             listOfNotNull(evalOf(shown)?.best?.takeIf { settings.bestArrows && judged != null }?.let { Arrow(fromSquare(it), toSquare(it), ArrowKind.NEXT) }),
-            (toSquare(shown.move!!) to verdict).takeIf { settings.badges && !failed })
+            (toSquare(shown.move!!) to verdict).takeIf { settings.badges && !failed }, endings(shown))
         move == null -> Marks()
         else -> Marks(
             moveTint(shown.move, move.verdict, look.theme) + advice?.takeIf { settings.coachArrows }?.let { said ->

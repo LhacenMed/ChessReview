@@ -30,6 +30,10 @@ class ImportTest {
         assertEquals(Triple("*", UNFINISHED, "rapid"), of("1. e4 e5"))
         assertEquals(Triple("0-1", "lose", "rapid"), of("1. e4 e5 0-1"))
         assertEquals(Triple("1-0", "timeout", "blitz"), of("[TimeControl \"180+2\"]\n[Termination \"Time forfeit\"]\n\n1. e4 1-0"))
+        fun how(termination: String, result: String) = importedGame("[Termination \"$termination\"]\n\n1. e4 $result", 5).ending
+        assertEquals(listOf("resigned", "agreed", "abandoned", "lose"), listOf(how("Normal", "0-1"), how("Normal", "1/2-1/2"), how("Abandoned", "1-0"), how("Rules infraction", "1-0")))
+        assertEquals(listOf("timevsinsufficient", "timevsinsufficient"), listOf(how("Game drawn by timeout vs insufficient material", "1/2-1/2"), how("Time forfeit", "1/2-1/2")))
+        assertEquals(listOf("abandoned", "timeout"), listOf(how("resigner won - game abandoned", "1-0"), how("checkmate99 won on time", "1-0")))
         assertThrows(IllegalArgumentException::class.java) { importedGame("hello", 5) }
         assertThrows(IllegalArgumentException::class.java) { importedGame("[White \"a\"]", 5) }
     }

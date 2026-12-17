@@ -58,7 +58,7 @@ fun BoardLayout(space: BoardSpace, top: @Composable () -> Unit, board: @Composab
         val noteRoom = when {
             wide -> spare
             space == BoardSpace.COACH -> maxOf(least, spare * 2 / 3)
-            else -> maxOf(least, spare / 2)
+            else -> spare / 2
         }
         val said = notes[0].measure(Constraints(column.minWidth, column.maxWidth, 0, maxOf(0, noteRoom - 2 * gap)))
         val squares = boards[0].measure(Constraints.fixed(side, side))

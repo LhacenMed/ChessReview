@@ -127,6 +127,7 @@ import com.lhacenmed.chessreview.ui.design.TopBar
 import com.lhacenmed.chessreview.ui.design.Type
 import com.lhacenmed.chessreview.ui.design.WhiteSide
 import com.lhacenmed.chessreview.ui.design.palette
+import com.lhacenmed.chessreview.ui.game.endings
 import com.lhacenmed.chessreview.ui.game.share
 import com.lhacenmed.chessreview.ui.settings.Change
 import java.text.DateFormat
@@ -137,7 +138,7 @@ import kotlinx.coroutines.withContext
 
 /** Reading games from other apps' screens: how it stands, and what can be done about it. */
 class CaptureControls(
-    val capturing: Boolean, val canOverlay: Boolean, val learned: Boolean,
+    val capturing: Boolean, val canOverlay: Boolean,
     val start: () -> Unit, val stop: () -> Unit, val allowOverlay: () -> Unit, val setUp: () -> Unit,
 ) {
     val label get() = if (capturing) "Stop Reading the Screen" else "Read From the Screen"
@@ -246,6 +247,7 @@ fun AnalysisScreen(board: BoardState, settings: Settings, analysis: Analysis?, s
                     moveTint(shown.move, verdict, look.theme).ifEmpty { if (settings.highlightLastMove) shown.marked.associateWith { look.theme.highlight } else emptyMap() },
                     listOfNotNull(lines?.firstOrNull()?.move?.takeIf { settings.bestArrows }?.let { Arrow(fromSquare(it), toSquare(it), ArrowKind.NEXT) }),
                     if (settings.badges && shown.move != null && (verdict != null || judging)) toSquare(shown.move) to verdict else null,
+                    endings(shown),
                 ),
                 check = shown.check, legalMoves = shown.legalMoves,
                 onPraise = { if (it == MoveClass.BRILLIANT) sounds.brilliant() }, onMove = { playMove(it) })
@@ -253,7 +255,7 @@ fun AnalysisScreen(board: BoardState, settings: Settings, analysis: Analysis?, s
     }
 
     fun LazyListScope.rest() {
-        item("notice") { Notice(board, settings, lines, capture) }
+        item("notice") { Notice(board, lines) }
         if (book != null) explorer(book) { playMove(it) }
         else if (tree == null || rows.isEmpty()) item("hint") {
             Text("Tap or drag pieces to try moves", style = Type.body, color = palette.textMuted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(24.dp))
@@ -335,7 +337,6 @@ fun AnalysisScreen(board: BoardState, settings: Settings, analysis: Analysis?, s
         if (shown != null) add("Copy FEN" to { copy(context, "FEN", shown.fen) })
         add(capture.label to capture::toggle)
         if (board.resolved != null) add("Correct What Was Read" to { correcting = true })
-        if (capture.learned) add((if (settings.learnNext) "Cancel Learning the Board" else "Learn My Board Again") to { actions.change { it.copy(learnNext = !it.learnNext) } })
     })
     if (correcting) Dialog({ correcting = false }) { Corrections(board, session) }
     if (choosing) SavedList(analyses, { choosing = false }) { session.open(it.tree, it.at, title = it.title, url = it.url, savedAs = it.id) }
@@ -371,11 +372,9 @@ private fun EngineChip(depth: Int?, on: Boolean, toggle: () -> Unit) {
 
 /** What has to be said about a position read from the screen, on top of the moves. */
 @Composable
-private fun Notice(board: BoardState, settings: Settings, lines: List<Line>?, capture: CaptureControls) {
+private fun Notice(board: BoardState, lines: List<Line>?) {
     val shown = board.current
     val (title, text) = when {
-        settings.learnNext || (capture.capturing && !capture.learned) -> "First, show me your board" to
-            "In your chess app, start a new game with White at the bottom. Then tap the floating button once, with nothing moving on the board."
         shown == null -> "That position is not legal" to "${board.resolved?.error ?: ""}. Correct it from Options, or capture again."
         shown.gameOver != null -> "Game over" to "${shown.gameOver.result} by ${shown.gameOver.reason}."
         board.capture != null && board.at == board.captureAt && board.sideAssumed -> "${if (shown.whiteToMove) "White" else "Black"} to move?" to

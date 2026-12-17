@@ -1,5 +1,7 @@
 package com.lhacenmed.chessreview.ui.game
 
+import com.lhacenmed.chessreview.chess.explore
+import com.lhacenmed.chessreview.chess.play
 import com.lhacenmed.chessreview.games.Game
 import com.lhacenmed.chessreview.review.square
 import com.lhacenmed.chessreview.ui.board.Ending
@@ -30,7 +32,10 @@ class GameOverTest {
         val (white, black) = square("e1") to square("e8")
         assertEquals(mapOf(white to Ending.WON, black to Ending.MATED), ends('w', "checkmated"))
         assertEquals(mapOf(white to Ending.OUT_OF_TIME, black to Ending.WON), ends('b', "timeout"))
-        assertEquals(mapOf(white to Ending.DREW, black to Ending.DREW), ends(null, "agreed"))
+        assertEquals(mapOf(white to Ending.WON, black to Ending.LEFT), ends('w', "abandoned"))
+        for (how in listOf("agreed", "repetition", "stalemate", "insufficient", "50move", "timevsinsufficient")) assertEquals(mapOf(white to Ending.DREW, black to Ending.DREW), ends(null, how))
+        assertEquals(mapOf(square("g1") to Ending.WON, square("g8") to Ending.MATED), endings(play(explore("6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1"), "d1d8")))
+        assertEquals(emptyMap<Int, Ending>(), endings(explore(start)))
     }
 
     @Test

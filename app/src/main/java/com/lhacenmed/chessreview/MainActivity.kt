@@ -202,7 +202,6 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun captureControls(setUp: () -> Unit): CaptureControls {
-        val profile by app.store.profile.collectAsStateWithLifecycle()
         val capturing by app.capturing.collectAsStateWithLifecycle()
         var canOverlay by remember { mutableStateOf(Settings.canDrawOverlays(this)) }
         LifecycleResumeEffect(Unit) {
@@ -219,7 +218,6 @@ class MainActivity : ComponentActivity() {
         return CaptureControls(
             capturing = capturing,
             canOverlay = canOverlay,
-            learned = profile != null,
             start = { if (Build.VERSION.SDK_INT >= 33) notifications.launch(Manifest.permission.POST_NOTIFICATIONS) else startCapture() },
             stop = { CaptureService.stop(this@MainActivity) },
             allowOverlay = { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) },

@@ -250,7 +250,7 @@ fun TimeIcon(timeClass: String, size: Dp) {
     Icon(painterResource(look.icon), look.name, Modifier.size(size), tint = look.color)
 }
 
-/** A game against someone: how it went for the player whose list this is, how accurate they were, and its review. */
+/** A game against someone: how it went for the player whose list this is, how accurate they were, or else its review. */
 @Composable
 private fun GameRow(game: Game, account: String, library: Library, review: () -> Unit, open: () -> Unit) {
     val white = game.isWhite(account)
@@ -280,10 +280,10 @@ private fun GameRow(game: Game, account: String, library: Library, review: () ->
         if (mark != null) Image(painterResource(mark), said) else Text(said, style = NAME, color = palette.textSecondary, maxLines = 1)
         // Chess.com's own until the game is reviewed here; none where it was reviewed nowhere.
         val accuracy = (game.accuracy ?: game.chessComAccuracy)?.takeIf { !others }?.let { if (white) it.first else it.second }
-        if (accuracy == null) Spacer(Modifier.width(12.dp)) // the name gets the room
+        Spacer(Modifier.width(12.dp))
+        if (accuracy == null) ReviewButton(40.dp, 20.7.dp, 4.5.dp, review)
         else Text("%.1f".format(accuracy), style = NAME.copy(fontWeight = FontWeight.Normal), color = palette.textPrimary.copy(alpha = 0.86f), maxLines = 1,
-            textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 8.dp).width(48.dp))
-        ReviewButton(40.dp, 20.7.dp, 4.5.dp, review)
+            textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 40.dp))
     }
     Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(1.dp).background(palette.textPrimary.copy(alpha = 0.055f)))
 }

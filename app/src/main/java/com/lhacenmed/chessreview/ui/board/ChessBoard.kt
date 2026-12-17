@@ -305,14 +305,12 @@ fun ChessBoard(
             val t = ended?.let(::since) ?: Praise.LASTS
             if (t < 0) continue
             val (how, icon) = ending
-            // The loser's is of the king's colour.
-            val color = if (how == Ending.WON || board[square] == 'K') Color.White else Color.Black
             drawPraise(how.label, how.color, square, t, flipped, side, measurer, 0.78f, if (icon == null) mark(measurer, "½", side, 0.36f) else { at, alpha ->
                 val size = side * 0.37f
                 fun stamp(down: Float, color: Color, alpha: Float) = translate(at.x - size / 2, at.y - size / 2 + down) { with(icon) { draw(Size(size, size), alpha, ColorFilter.tint(color)) } }
-                if (how == Ending.MATED) drawOval(Color.Black.copy(alpha = 0.35f * alpha), at + Offset(-size * 0.42f, size * 0.34f), Size(size * 0.72f, size * 0.09f))
+                if (how == Ending.MATED || how == Ending.LOST) drawOval(Color.Black.copy(alpha = 0.35f * alpha), at + Offset(-size * 0.42f, size * 0.34f), Size(size * 0.72f, size * 0.09f))
                 else stamp(size * 0.04f, Color.Black, 0.25f * alpha)
-                stamp(0f, color, alpha)
+                stamp(0f, if (how == Ending.MATED && board[square] == 'k') Color.Black else Color.White, alpha) // the fallen king is of its own colour
             })
         }
         // The square under the finger, and the piece on it.

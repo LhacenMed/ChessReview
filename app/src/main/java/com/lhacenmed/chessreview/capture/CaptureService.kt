@@ -24,14 +24,16 @@ import com.lhacenmed.chessreview.R
 import com.lhacenmed.chessreview.analysis.Capture
 import com.lhacenmed.chessreview.app
 import com.lhacenmed.chessreview.capture.reading.BoardRect
-import com.lhacenmed.chessreview.capture.reading.Profile
+import com.lhacenmed.chessreview.capture.reading.Knowledge
 import com.lhacenmed.chessreview.capture.reading.ReadError
 import com.lhacenmed.chessreview.capture.reading.RgbImage
-import com.lhacenmed.chessreview.capture.reading.calibrate
-import com.lhacenmed.chessreview.capture.reading.locate
+import com.lhacenmed.chessreview.capture.reading.findBoard
 import com.lhacenmed.chessreview.capture.reading.read
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -42,13 +44,14 @@ private const val STILL_ATTEMPTS = 8
 private const val CHANNEL = "capture"
 private const val NOTIFICATION = 1
 
-/** Keeps the screen capture and the floating button while the user plays. A tap learns the board (the first time,
- *  or when asked to again) or reads the position on screen into the app's board. */
+/** Keeps the screen capture and the floating button while the user plays. A tap reads the position on screen
+ *  into the app's board. */
 class CaptureService : Service() {
     private val scope = MainScope()
     private var projection: MediaProjection? = null
     private var frames: FrameSource? = null
     private var button: FloatingButton? = null
+    private lateinit var knowledge: Deferred<Knowledge>
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -70,6 +73,11 @@ class CaptureService : Service() {
             override fun onStop() = stopSelf() // stopped from the system's own capture controls
         }, Handler(Looper.getMainLooper()))
         projection = granted
+        knowledge = scope.async(Dispatchers.IO) { knowledge(this@CaptureService) }
+        scope.launch {
+            // Without a connection there is nothing new, which is no reason to say anything.
+            runCatching { withContext(Dispatchers.IO) { withNewcomers(this@CaptureService, knowledge.await()) } }.getOrNull()?.let { knowledge = CompletableDeferred(it) }
+        }
         try {
             val screen = screenSize()
             frames = FrameSource(granted, screen.width(), screen.height(), resources.displayMetrics.densityDpi)
@@ -84,34 +92,17 @@ class CaptureService : Service() {
 
     private fun capture() {
         val button = button ?: return
-        val store = app.store
         button.working()
         scope.launch {
             val outcome = runCatching {
-                val profile = store.profile.value
-                val learning = profile == null || store.settings.value.learnNext
-                var learned: Profile? = null
-                // The board is found with the profile being learned, or the one learned before: only it must be still.
-                val image = stillScreen { image ->
-                    if (learning) calibrate(image).also { learned = it }.rect
-                    else locate(image, profile!!.light, profile.dark)
-                        ?: throw ReadError("Your learned board is not on the screen. If its colours changed, learn it again in the app")
-                }
-                withContext(Dispatchers.Default) {
-                    if (learning) {
-                        store.learned(learned ?: calibrate(image))
-                        "Board learned. Tap the button on any position to read it"
-                    } else {
-                        val reading = read(image, profile!!)
-                        app.session.captured(Capture(reading.squares.map { it.symbol }, reading.squares.map { it.highlighted },
-                            reading.labelsFlipped))
-                        null
-                    }
-                }
+                val known = knowledge.await()
+                // Only the board must be still, not what is around it.
+                val image = stillScreen { findBoard(it, known) ?: throw ReadError("No whole chessboard found on the screen") }
+                val reading = withContext(Dispatchers.Default) { read(image, known) }
+                app.session.captured(Capture(reading.squares.map { it.symbol }, reading.squares.map { it.highlighted }, reading.labelsFlipped))
             }
             button.finished(outcome.isSuccess)
-            val message = outcome.getOrElse { it.message ?: "The screen could not be read" }
-            if (message != null) Toast.makeText(this@CaptureService, message, Toast.LENGTH_LONG).show()
+            outcome.onFailure { Toast.makeText(this@CaptureService, it.message ?: "The screen could not be read", Toast.LENGTH_LONG).show() }
         }
     }
 
@@ -145,8 +136,8 @@ class CaptureService : Service() {
 
     private fun sameBoard(a: RgbImage, b: RgbImage, board: BoardRect): Boolean {
         if (a.width != b.width || a.height != b.height) return false
-        for (y in board.y until minOf(board.y + board.size, a.height)) {
-            for (x in board.x until minOf(board.x + board.size, a.width)) {
+        for (y in board.y.toInt().coerceAtLeast(0) until (board.y + board.size).toInt().coerceAtMost(a.height)) {
+            for (x in board.x.toInt().coerceAtLeast(0) until (board.x + board.size).toInt().coerceAtMost(a.width)) {
                 if (a.pixels[y * a.width + x] != b.pixels[y * b.width + x]) return false
             }
         }
