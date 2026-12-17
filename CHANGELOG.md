@@ -6,6 +6,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-17
+
+### Added
+
+- Any Chess.com board and piece set is read at once, in every size and place on the screen, with nothing to learn first.
+- New boards and pieces from Chess.com's events are downloaded by themselves.
+- An abandoned game has its own icon, as on Chess.com.
+- Mate and draws show on the kings on the analysis board too, and in moves tried in a review.
+
+### Changed
+
+- Levy is the coach to begin with, Finn is the other one, and their names are shown.
+- The icons of a game's end are white, but for a checkmated black king, and the resignation flag is Chess.com's.
+- In the game history the review star shows only for games without an accuracy.
+
+### Fixed
+
+- In a small window the player below was on top of the board, and in a wide one the names were missing.
+- How an imported game ended was sometimes wrong or missing.
+
+### Removed
+
+- "Learn my board", which is no longer needed.
+- The second picture of Levy.
+
 ## [1.1.0] - 2026-12-17
 
 ### Added
