@@ -1,6 +1,6 @@
 {
-  "versionCode": 100009000,
-  "versionName": "1.0.0",
-  "apkUrl": "https://github.com/LhacenMed/ChessReview/releases/download/v1.0.0/chessreview-1.0.0-release.apk",
-  "notes": "### Added\n\n- Every game you have played on Chess.com, with your profile, kept on the phone.\n- Game Review: accuracy, a verdict on every move, and a coach who explains them.\n- An analysis board with the engine's lines, variations, openings and practice.\n- Import any game as PGN, or set up a position or FEN.\n- Your board, pieces, background and sounds from Chess.com, followed as you change them.\n- Light and dark themes, and Home and Settings a swipe apart.\n\n### Changed\n\n- The app is a small download. The engine's network, 79 MB, is downloaded once, when you first need it."
+  "versionCode": 101009000,
+  "versionName": "1.1.0",
+  "apkUrl": "https://github.com/LhacenMed/ChessReview/releases/download/v1.1.0/chessreview-1.1.0-release.apk",
+  "notes": "### Added\n\n- All of Chess.com's boards, pieces, backgrounds and sounds, and more coaches.\n- Apply Theme, next to the board, pieces, background or sounds you chose, sets everything that goes with it.\n- Every sound can be tried on the board, with a move that makes it.\n- The settings can be opened while a game is being reviewed.\n\n### Changed\n\n- The Theme screen has a larger board on top, and its choices in groups.\n- On the analysis board the board stays in place while the moves scroll, and gets smaller in a small window.\n- A pawn that reaches the last row asks what to become right there on the board.\n\n### Removed\n\n- The app's own boards, pieces, backgrounds and sounds that Chess.com does not have."
 }

@@ -6,6 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-17
+
+### Added
+
+- All of Chess.com's boards, pieces, backgrounds and sounds, and more coaches.
+- Apply Theme, next to the board, pieces, background or sounds you chose, sets everything that goes with it.
+- Every sound can be tried on the board, with a move that makes it.
+- The settings can be opened while a game is being reviewed.
+
+### Changed
+
+- The Theme screen has a larger board on top, and its choices in groups.
+- On the analysis board the board stays in place while the moves scroll, and gets smaller in a small window.
+- A pawn that reaches the last row asks what to become right there on the board.
+
+### Removed
+
+- The app's own boards, pieces, backgrounds and sounds that Chess.com does not have.
+
 ## [1.0.0] - 2026-12-17
 
 ### Added
