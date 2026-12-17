@@ -9,11 +9,11 @@ import android.media.projection.MediaProjection
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
-import com.lhacenmed.chessreview.vision.RgbImage
+import com.lhacenmed.chessreview.capture.reading.RgbImage
+import java.io.Closeable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import java.io.Closeable
 
 /** The screen, mirrored only while `mirrored` runs: in between Android draws nothing for it, so an idle capture
  *  button costs nothing. While mirrored, a frame arrives only when something on screen changes, so the latest one

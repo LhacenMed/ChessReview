@@ -5,50 +5,32 @@ import android.media.AudioAttributes
 import android.media.SoundPool
 import com.lhacenmed.chessreview.R
 import com.lhacenmed.chessreview.chess.Explored
-import com.lhacenmed.chessreview.data.LOADED
-import com.lhacenmed.chessreview.data.SOUND_FILES
-import com.lhacenmed.chessreview.data.Settings
-import com.lhacenmed.chessreview.data.loaded
+import com.lhacenmed.chessreview.look.Catalogue
+import com.lhacenmed.chessreview.look.LOADED
+import com.lhacenmed.chessreview.look.LOOKS
+import com.lhacenmed.chessreview.look.Part
+import com.lhacenmed.chessreview.look.SOUND_FILES
+import com.lhacenmed.chessreview.look.loaded
 import com.lhacenmed.chessreview.review.Grid
 import com.lhacenmed.chessreview.review.fromSquare
 import com.lhacenmed.chessreview.review.toSquare
-import com.lhacenmed.chessreview.ui.titled
-import kotlinx.coroutines.flow.StateFlow
-import java.io.File
-import java.io.IOException
+import com.lhacenmed.chessreview.settings.Settings
 import kotlin.math.abs
+import kotlinx.coroutines.flow.StateFlow
 
-/** CORRECT and WRONG: of a move tried again in a review; START: of a game at its start. The app's own sets have none of them. */
+/** CORRECT and WRONG: of a move tried again in a review; START: of a game at its start. */
 enum class Sound { MOVE, CAPTURE, CHECK, CASTLE, PROMOTE, END, CORRECT, WRONG, START }
 
-/** A set of sounds by the name its setting keeps, in the order of Sound: the app's own files, or ones in a
- *  folder of the assets, or of the phone if it starts with a slash. */
-class SoundSet(val id: String, val title: String, private val files: List<Int> = emptyList(), private val folder: String? = null) {
-    /** Has the pool load a sound, and gives its number there; null if the set has none. */
-    fun load(pool: SoundPool, context: Context, sound: Sound): Int? {
-        if (folder == null) return files.getOrNull(sound.ordinal)?.let { pool.load(context, it, 1) }
-        val files = if (folder.startsWith("/")) File(folder).list() else context.assets.list(folder)
-        val there = files.orEmpty().associateBy { it.substringBeforeLast('.') }
-        val file = there[SOUND_FILES[sound.ordinal]] ?: if (sound == Sound.START) return null else there[SOUND_FILES[0]]
-        if (folder.startsWith("/")) return pool.load("$folder/$file", 1)
-        return context.assets.openFd("$folder/$file").use { pool.load(it, 1) }
-    }
+/** Where the sounds of a set are, in the order of Sound: in the assets, or on the phone if it starts with a slash. */
+private fun files(context: Context, set: String): List<String?> {
+    Catalogue.of(context).item(Part.SOUNDS, set)?.let { item -> return item.about.getJSONArray("files").let { files -> List(files.length()) { "$FOLDER/${files.getString(it)}.ogg" } } }
+    val folder = loaded(context, Part.SOUNDS, set.removePrefix(LOADED))
+    val there = folder.list().orEmpty().toSet()
+    if (SOUND_FILES[0] !in there) return files(context, Catalogue.DEFAULTS.getValue(Part.SOUNDS))
+    return SOUND_FILES.mapIndexed { i, file -> if (file in there) "$folder/$file" else if (i == Sound.START.ordinal) null else "$folder/${SOUND_FILES[0]}" }
 }
 
-private val SOUND_SETS = listOf(
-    SoundSet("", "Off"),
-    SoundSet("wood", "Wood", listOf(R.raw.wood_move, R.raw.wood_capture, R.raw.wood_check, R.raw.wood_castle, R.raw.wood_promote, R.raw.wood_end)),
-    SoundSet("piano", "Piano", listOf(R.raw.piano_move, R.raw.piano_capture, R.raw.piano_check, R.raw.piano_move, R.raw.piano_promote, R.raw.piano_end)),
-    SoundSet("arcade", "Arcade", listOf(R.raw.arcade_move, R.raw.arcade_capture, R.raw.arcade_check, R.raw.arcade_move, R.raw.arcade_promote, R.raw.arcade_end)),
-)
-
-// More sets can be put in assets/extra/sounds (see the README), a folder each, with files of these names for each Sound.
-private const val EXTRA = "extra/sounds"
-
-fun soundSets(context: Context): List<SoundSet> = SOUND_SETS + context.assets.list(EXTRA).orEmpty().sorted()
-    .filter { context.assets.list("$EXTRA/$it").orEmpty().any { file -> file.startsWith(SOUND_FILES[0]) } }
-    .map { SoundSet("extra:$it", titled(it), folder = "$EXTRA/$it") } +
-    loaded(context, "sounds").list().orEmpty().sorted().map { SoundSet(LOADED + it, titled(it), folder = loaded(context, "sounds", it).path) }
+private const val FOLDER = "$LOOKS/sounds"
 
 /**
  * Plays the chosen set's sounds, at once: they are loaded ahead, and while the app is on screen a silent one goes on
@@ -58,12 +40,11 @@ fun soundSets(context: Context): List<SoundSet> = SOUND_SETS + context.assets.li
 class Sounds(private val context: Context, private val settings: StateFlow<Settings>) {
     private val pool = SoundPool.Builder().setMaxStreams(5).setAudioAttributes(
         AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
-    val sets get() = soundSets(context)
     private var ready: String? = null // the id of the set in the pool
     private var ids: List<Int?> = emptyList() // the sounds' numbers in the pool
     private var sample: Int? = null // that of the last sound tried out
     private var waiting = 0 // the number of one asked for before it was ready
-    private val brilliant = try { context.assets.openFd("$EXTRA/brilliant.wav").use { pool.load(it, 1) } } catch (_: IOException) { null } // it need not be there
+    private val brilliant = load("$FOLDER/brilliant.ogg")
     private val silence = pool.load(context, R.raw.silence, 1)
     private var awake = 0 // the silent one's stream, 0 when it is not playing
     private var onScreen = false
@@ -82,34 +63,33 @@ class Sounds(private val context: Context, private val settings: StateFlow<Setti
     }
 
     private fun stayAwake() {
-        val wanted = onScreen && settings.value.sounds.isNotEmpty()
+        val wanted = onScreen && settings.value.soundOn
         if (wanted && awake == 0) awake = pool.play(silence, 0f, 0f, 2, -1, 1f) // 2: before the others, which may cut each other off
         else if (!wanted && awake != 0) { pool.stop(awake); awake = 0 }
     }
 
-    /** The set in use: the chosen one, or the app's own if that is not there. */
-    fun chosen(): SoundSet = sets.firstOrNull { it.id == settings.value.sounds } ?: SOUND_SETS[1]
+    private fun load(path: String): Int = if (path.startsWith("/")) pool.load(path, 1) else context.assets.openFd(path).use { pool.load(it, 1) }
 
     private fun load() {
         val id = settings.value.sounds
         if (id == ready) return
-        val wanted = chosen()
         ids.forEach { if (it != null) pool.unload(it) }
-        ids = Sound.entries.map { wanted.load(pool, context, it) }
+        ids = files(context, id).map { path -> path?.let(::load) }
         ready = id
-        stayAwake()
     }
 
     fun play(sound: Sound) {
+        stayAwake() // it may have been turned on or off
+        if (!settings.value.soundOn) return
         load()
         val id = ids[sound.ordinal] ?: return
         if (pool.play(id, 1f, 1f, 1, 0, 1f) == 0) waiting = id
     }
 
     /** Plays a sound of a set that need not be the chosen one. */
-    fun tryOut(set: SoundSet, sound: Sound) {
+    fun tryOut(set: String, sound: Sound) {
         sample?.let(pool::unload)
-        sample = set.load(pool, context, sound)
+        sample = files(context, set)[sound.ordinal]?.let(::load)
         waiting = sample ?: 0
     }
 
@@ -144,7 +124,7 @@ class Sounds(private val context: Context, private val settings: StateFlow<Setti
 
     /** Goes over the move's own sound. */
     fun brilliant() {
-        if (brilliant != null && settings.value.sounds.isNotEmpty()) pool.play(brilliant, 1f, 1f, 1, 0, 1f)
+        if (settings.value.soundOn) pool.play(brilliant, 1f, 1f, 1, 0, 1f)
     }
 
     private companion object {

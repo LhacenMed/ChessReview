@@ -35,6 +35,7 @@ analysis offers to download that, 79 MB, once. Everything works without a connec
    and **Continue Review** goes on from it. A count in the report opens that player's first such move.
    - The green arrow is the best move, the red one the opponent's answer, the orange one what the move threatens.
    - **Show** plays what could follow, **Best** the better line, **Retry** lets you find it yourself.
+   - A pawn that gets to the last row asks what to become right there, down its file; a tap elsewhere takes it back.
    - Play any move on the board to see what it is worth: it is judged, and the blue arrow is the best answer. Step back to
      where you started, or tap **Resume**, to go on with the game.
    - The magnifier opens the position, and what you tried, on the analysis board.
@@ -49,11 +50,15 @@ What your own page shows comes from the service Chess.com's site makes that page
 change or close. What cannot be read is left out, or stays as last seen; the games do not depend on it. Friends show only
 if the player lets others see them. The flame of a streak is the picture Chess.com names for it, loaded once.
 
-The app looks as Chess.com does when nothing was changed there: the Green board, the Neo pieces (here called Porcelain),
-the plain background and the Default sounds. With an account linked it takes over what that player has chosen there, and
+The app looks as Chess.com does when nothing was changed there: the Green board, the Neo pieces,
+the Standard background and the Default sounds. With an account linked it takes over what that player has chosen there, and
 does so again whenever they change it; what Chess.com has and the app does not is loaded once. What cannot be loaded is
 tried again the next time the app opens. What you change in the app stays until then. **Use my Chess.com theme**, under
 **More** in the theme settings, turns this off.
+
+**Theme** in the settings has the boards, pieces, backgrounds and sounds of Chess.com, with a board on top to see them on. In
+**Sounds** that has a position for the sound picked above the list, and plays its move. Where what you chose belongs to a
+theme, **Apply Theme** next to its name offers the rest of it, each part to be taken or left.
 
 The strength is in the review settings. Changing it reviews the open game again; **Cancel** goes back to the review it had.
 Each strength's review is kept, so switching back is instant, and a stopped one goes on from where it was.
@@ -61,7 +66,7 @@ Each strength's review is kept, so switching back is instant, and a stopped one 
 ## Analysis board
 
 The magnifier with a board in it, on top of **Home**, opens it. The evaluation and the engine's lines stay on top and the controls at the
-bottom; the board and the moves scroll between them. Pull a line aside to see the rest of it, tap it to play its move.
+bottom; the board stays too, smaller where the window is small, and the moves scroll under it. Pull a line aside to see the rest of it, tap it to play its move.
 
 Moves are listed with the variations under them. **Explorer** shows the opening and its known continuations, the chip the
 engine's depth (a tap pauses it). **Options** has practice against the engine, saving, PGN with variations and FEN.
@@ -109,15 +114,19 @@ pieces and its pawns can have come from the previous capture's by moving forward
 
 | Path | What it does |
 | --- | --- |
-| `vision/BoardReader.kt` | Learning a board and reading positions: a port of the desktop `vision.py` |
+| `capture/reading/BoardReader.kt` | Learning a board and reading positions: a port of the desktop `vision.py` |
 | `chess/Position.kt` | Read squares to a legal position, castling memory and same-game rule: `position.py` |
 | `chess/Pgn.kt`, `chess/Tree.kt` | A game's PGN to its positions and clocks; a game with its variations, and back to PGN |
 | `engine/` | Stockfish over UCI, and the analyst that has it think about the position on screen |
 | `review/` | The verdicts (`MoveClass`), the coach's words and arrows (`Idea`, `Coach`), the report, the openings |
-| `data/` | The analysis board (`Session`), Chess.com's games (`ChessCom`, `Library`), the open review, settings |
+| `games/` | Chess.com's games and players (`ChessCom`, `Library`) and the open review (`Reviews`) |
+| `analysis/` | The analysis board's game (`Session`) and the saved analyses |
+| `look/` | Boards, pieces, backgrounds and themes (`Catalogue`, `Pictures`), and those of the linked account (`PlayerLook`) |
+| `settings/` | What is kept between runs |
 | `sound/` | Move sounds and the coach's voice |
 | `capture/` | The foreground service, the screen capture and the floating button |
-| `ui/` | The screens, in Jetpack Compose: `Theme` and `Components` are what they are made of, `Nav` moves between them |
+| `ui/` | The screens, in Jetpack Compose, a folder for each: `home`, `game`, `review`, `analysis`, `settings`. `design`, `board`, `coach` and `player` are what they are made of, and `Nav` moves between them |
+| `assets/looks/`, `assets/coaches/` | The pictures and sounds, see below |
 
 Stockfish 19 is in the app as `jniLibs/arm64-v8a/libstockfish.so`, so Android installs it where it may run: it runs no
 program an app downloads. It is Stockfish's own Android build without the network, which is 98 of its 100 MB; make it with
@@ -129,38 +138,33 @@ was cut off, and keeps it only if its SHA-256 is the right one.
 Releases are made on GitHub Actions with `./scripts/release.sh`: see [docs/RELEASING.md](docs/RELEASING.md). Work happens on
 `dev`, and [CONTRIBUTING.md](CONTRIBUTING.md) says how commits are written, as the release notes come from them.
 
-### More boards, pieces, backgrounds, sounds and coaches
+### Boards, pieces, backgrounds and sounds
 
-What is in `app/src/main/assets/extra/` when the app is built shows under **More** in the theme settings, coaches in the
-review settings. The folder is
-not in git: art and sounds from Chess.com are theirs, so keep them, and an app built with them, to yourself.
+`app/src/main/assets/looks/` holds all there is to choose from, made from Chess.com's originals by
+`scripts/build-looks.py`. The lists at its top say what there is and in which order; run it again after a change to them.
+It needs Python with Pillow and numpy, `ffmpeg`, and a folder to keep the downloads in.
 
-| Path | Files |
+| Path | What it is |
 | --- | --- |
-| `boards/<name>.webp` | The whole board, the top left square light |
-| `backgrounds/<name>.webp` | A picture to fill the screen, its middle on a phone; it is dimmed, or made pale in light mode, as far as the text over it needs |
-| `pieces/<name>/` | `wk.webp`, `wq.webp` ... `bp.webp`, each as wide as a square |
-| `sounds/<name>/` | `move-self`, and any of `capture`, `move-check`, `castle`, `promote`, `game-end`, `puzzle-correct`, `puzzle-wrong`, `game-start` |
-| `sounds/brilliant.wav` | Plays over the sound of a brilliant move, whichever set is chosen |
-| `coaches/<name>.webp` | A square picture |
+| `catalogue.json` | Names, order, colours, each set's sounds, and the themes: what goes together on Chess.com |
+| `boards/<id>.webp` | The whole board, for those that are more than two colours |
+| `pieces/<id>.webp` | A set as one picture: king, queen, rook, bishop, knight, pawn, White's above Black's |
+| `backgrounds/<id>.webp` | A picture to fill the screen; it is dimmed, or made pale in light mode, as far as the text over it needs |
+| `sounds/<id>/` | Opus, without silence at the start. What sets share is there once |
 
-Sounds are `.wav`, `.ogg` or `.mp3`. Use 48 kHz without silence at the start, or they play late.
+They stay packed on the phone and are only unpacked in memory, when they are shown or played. A coach is a square
+picture in `app/src/main/assets/coaches/`, called by its file's name.
 
 ## Licences
 
 | What | From | Licence |
 | --- | --- | --- |
-| Stockfish | The Stockfish developers | GPLv3 (`STOCKFISH-COPYING.txt`) |
-| Modern pieces | mpchess, Maxime Chupin, adapted | GPLv3+ |
-| Classic pieces | cburnett | GPLv2+ |
-| Book pieces | Merida, Armando Hernandez Marroquin | GPLv2+ |
-| Marble and Fantasy pieces | Maurizio Monge | MIT |
-| Club pieces | RhosGFX | CC0 |
-| Piano and Arcade sounds | Enigmahack, from Lichess | AGPLv3+ |
+| Stockfish | The Stockfish developers | GPLv3 (`licenses/stockfish.txt`) |
+| Boards, pieces, backgrounds, sounds and the two pictured coaches | Chess.com | Theirs: for personal use only |
 | Opening names | lichess-org/chess-openings | CC0 |
-| Flags | lipis/flag-icons | MIT (`FLAG-ICONS-LICENSE.txt`) |
+| Flags | lipis/flag-icons | MIT (`licenses/flag-icons.txt`) |
 | The pawn of the app's icon and name, and of players without a picture (`ic_launcher_*.xml`, `logo_pawn.xml`, `avatar_pawn.xml`) the membership badges (`member_*.xml`) and the profile's badges, puzzle tiers, leagues, rating icons and pin (`role_*.xml`, `tier_*.xml`, `league_*.xml`, `stat_*.xml`, `ic_place.xml`) | Chess.com's logo and icons | Theirs: for personal use only |
-| Montserrat | The Montserrat Project Authors | OFL 1.1 (`MONTSERRAT-OFL.txt`) |
+| Montserrat | The Montserrat Project Authors | OFL 1.1 (`licenses/montserrat.txt`) |
 
 ## Build and test
 

@@ -1,7 +1,7 @@
 package com.lhacenmed.chessreview.chess
 
-import com.lhacenmed.chessreview.data.Capture
-import com.lhacenmed.chessreview.data.resolve
+import com.lhacenmed.chessreview.analysis.Capture
+import com.lhacenmed.chessreview.analysis.resolve
 import com.lhacenmed.chessreview.engine.EngineLine
 import com.lhacenmed.chessreview.engine.describe
 import org.junit.Assert.assertEquals

@@ -1,0 +1,360 @@
+package com.lhacenmed.chessreview.ui.board
+
+import android.os.SystemClock
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.lhacenmed.chessreview.chess.parsePlacement
+import com.lhacenmed.chessreview.chess.squareName
+import com.lhacenmed.chessreview.look.BoardLook
+import com.lhacenmed.chessreview.review.ArrowKind
+import com.lhacenmed.chessreview.review.MoveClass
+import com.lhacenmed.chessreview.review.fromSquare
+import com.lhacenmed.chessreview.review.name
+import com.lhacenmed.chessreview.review.toSquare
+import com.lhacenmed.chessreview.ui.design.color
+import com.lhacenmed.chessreview.ui.design.look
+import kotlin.math.abs
+
+/** Where pieces come from when the board changes from `before` to `after` by a move or two: square now to square
+ *  then. Empty for a bigger change, which is shown at once. */
+internal fun slides(before: Array<Char?>, after: Array<Char?>): Map<Int, Int> {
+    val changed = (0 until 64).filter { before[it] != after[it] }
+    if (changed.size > 6) return emptyMap()
+    val left = changed.filter { before[it] != null }.toMutableList()
+    return buildMap {
+        for (square in changed) {
+            val piece = after[square] ?: continue
+            val from = left.filter { before[it] == piece }.minByOrNull { abs(it % 8 - square % 8) + abs(it / 8 - square / 8) }
+                ?: left.singleOrNull { before[it]!! in "Pp" && square / 8 in listOf(0, 7) && before[it]!!.isUpperCase() == piece.isUpperCase() }
+                // a pawn that became a piece comes from where it stood, and goes back there from that piece
+                ?: left.singleOrNull { piece in "Pp" && square / 8 in listOf(1, 6) && before[it]!!.isUpperCase() == piece.isUpperCase() &&
+                    it / 8 in listOf(0, 7) && abs(it / 8 - square / 8) == 1 && abs(it % 8 - square % 8) <= 1 }
+                ?: continue
+            put(square, from)
+            left -= from
+        }
+    }
+}
+
+/**
+ * The position in `fen`, with `flipped` putting black at the bottom. Pieces of the side to move are moved by tapping
+ * them and then a square, or by dragging; only `legalMoves` (UCI) are played. A promotion asks for the piece first, down
+ * the file it happens on, with the pawn already gone from its square.
+ */
+@Composable
+fun ChessBoard(
+    fen: String, flipped: Boolean, look: BoardLook, modifier: Modifier = Modifier, marks: Marks = Marks(),
+    check: Boolean = false, legalMoves: List<String> = emptyList(), onPraise: (MoveClass) -> Unit = {}, onMove: (String) -> Unit = {},
+) {
+    val measurer = rememberTextMeasurer()
+    val board = remember(fen) { parsePlacement(fen.substringBefore(' ')) }
+    val white = fen.split(' ')[1] == "w"
+    var selected by remember(fen) { mutableStateOf<Int?>(null) }
+    var dragAt by remember(fen) { mutableStateOf<Offset?>(null) }
+    var promotions by remember(fen) { mutableStateOf<List<String>>(emptyList()) }
+    val verdict = marks.badge?.second
+    val badge = verdict?.let { painterResource(it.look.badge) }
+    val endings = marks.endings.mapValues { (_, ending) -> ending to ending.icon?.let { painterResource(it) } }
+    val motion = remember { Motion() }
+    val sideways = if (flipped) -1 else 1
+    val tempo = if (look.animation == 0) 0f else TRAVEL / look.animation // how much faster than the usual pieces go
+
+    // The last position shown, for the pieces to come from, and what was dropped on it.
+    val last = remember { arrayOf<Any?>(null, null, 0L) }
+    @Suppress("UNCHECKED_CAST")
+    val shown = remember(fen) { // when this position came, and whether it was the first or hot on the heels of the last
+        val before = last[0] as Array<Char?>?
+        val dropped = last[1] as Pair<Int, Held>?
+        val clock = SystemClock.uptimeMillis()
+        val quick = clock - (last[2] as Long) < 200
+        val from = if (before == null) emptyMap() else slides(before, board)
+        val taken = if (before == null || from.isEmpty()) null else (0 until 64).firstOrNull { before[it] != null && before[it] != board[it] && it !in from.values }
+        if (tempo > 0) motion.fly(from.map { (to, square) ->
+            val still = motion.flights.firstOrNull { it.to == square && motion.now - it.began < it.lasts }
+            val what = taken?.takeIf { before!![it]!!.isUpperCase() != board[to]!!.isUpperCase() }?.let { it to before!![it]!! }
+            if (dropped != null && dropped.first == square) Flight(dropped.second.at, to, motion.now, lean = dropped.second.angle, taken = what)
+            else Flight(still?.pose((motion.now - still.began) * tempo, sideways)?.at ?: squareTopLeft(square, false, 1f), to, motion.now, quick, taken = what)
+        }) { board[it] == before?.get(it) }
+        last[0] = board
+        last[1] = null
+        last[2] = clock
+        motion.now to (quick || before == null)
+    }
+    fun since(then: Float) = motion.now - then
+    val picked = remember(selected) { motion.lasting(300f); motion.now }
+    val alarmed = remember(fen, check) { if (check) motion.lasting(CHECK); motion.now }
+    // When the verdict came, or null where it was there from the start.
+    val judging = remember(fen) { booleanArrayOf(false) }
+    val judgedAt = remember(fen, verdict) {
+        if (marks.badge != null && verdict == null) judging[0] = true
+        motion.lasting(JUDGED)
+        motion.now.takeIf { judging[0] && verdict != null }
+    }
+    val celebrated = remember(fen) { booleanArrayOf(false) } // once, though the engine may change its mind
+    val praised = remember(fen, verdict) {
+        motion.now.takeIf { !celebrated[0] && (verdict == MoveClass.GREAT || verdict == MoveClass.BRILLIANT) && !shown.second }?.also { celebrated[0] = true; motion.lasting(Praise.LASTS) }
+    }
+    val undecided = remember(fen) { booleanArrayOf(false) } // the position stood here before its result
+    val ended = remember(fen, marks.endings) {
+        if (marks.endings.isEmpty()) { undecided[0] = true; return@remember null }
+        val wait = if (undecided[0]) 0f else ENDING_AFTER
+        (motion.now + wait).takeIf { tempo > 0 && (undecided[0] || !shown.second) }?.also { motion.lasting(wait + Praise.LASTS) }
+    }
+    LaunchedEffect(praised) { if (praised != null) onPraise(verdict!!) }
+    var letGo by remember { mutableStateOf<Pair<Int, Float>?>(null) } // the square of the last drop, and when
+    motion.endless = marks.badge != null && verdict == null
+    LaunchedEffect(fen, selected, check, verdict, marks.endings, motion.endless, dragAt != null, letGo, promotions) { motion.run(sideways) }
+
+    // The gesture outlives a composition: it reads these, not the values it started with.
+    val legal by rememberUpdatedState(legalMoves)
+    val play by rememberUpdatedState(onMove)
+    fun movesFrom(square: Int) = legal.filter { it.startsWith(squareName(square)) }
+    /** Plays from -> to if legal; false if it is not a move. */
+    fun tryMove(from: Int, to: Int): Boolean {
+        val candidates = legal.filter { it.startsWith(squareName(from) + squareName(to)) }
+        when {
+            candidates.size == 1 -> play(candidates[0])
+            candidates.size > 1 -> promotions = candidates
+        }
+        return candidates.isNotEmpty()
+    }
+
+    /** The pawn goes back to where it stood. */
+    fun dismiss() {
+        val move = promotions.firstOrNull() ?: return
+        promotions = emptyList()
+        motion.fly(listOf(Flight(squareTopLeft(toSquare(move), false, 1f), fromSquare(move), motion.now))) { true }
+    }
+    BackHandler(promotions.isNotEmpty(), ::dismiss)
+
+    val description = "Board, ${if (white) "white" else "black"} to move"
+    BoxWithConstraints(modifier, propagateMinConstraints = true) {
+    Canvas(
+        Modifier.fillMaxSize().semantics { contentDescription = description }.pointerInput(fen, flipped) {
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                if (promotions.isNotEmpty()) return@awaitEachGesture dismiss()
+                val side = size.width / 8f // read per gesture: the window can be resized
+                val square = squareAt(down.position, flipped, side) ?: return@awaitEachGesture
+                val before = selected
+                if (before != null && before != square && legal.any { it.startsWith(squareName(before) + squareName(square)) }) {
+                    tryMove(before, square)
+                    selected = null
+                    return@awaitEachGesture
+                }
+                if (movesFrom(square).isEmpty()) {
+                    selected = null
+                    return@awaitEachGesture
+                }
+                selected = square
+                var dragging = false
+                while (true) {
+                    val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) break
+                    if (!dragging && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) dragging = true
+                    if (dragging) {
+                        // The places of a board that is not turned around, in squares, as squareTopLeft gives them.
+                        val at = (change.position / side - Offset(0.5f, 0.5f)).let { if (flipped) Offset(7 - it.x, 7 - it.y) else it }
+                        motion.held?.finger = at
+                        if (motion.held == null) motion.held = Held(squareTopLeft(square, false, 1f)).also { it.finger = at }
+                        dragAt = change.position
+                        change.consume()
+                    }
+                }
+                val end = dragAt
+                val held = motion.held
+                dragAt = null
+                motion.held = null
+                if (dragging && end != null && held != null) {
+                    val target = squareAt(end, flipped, side)
+                    letGo = (target ?: square) to motion.now
+                    motion.lasting(160f)
+                    last[1] = square to held
+                    if (target != null && target != square && tryMove(square, target)) selected = null
+                    else {
+                        last[1] = null
+                        motion.fly(listOf(Flight(held.at, square, motion.now, lean = held.angle))) { true } // back where it was
+                    }
+                } else if (before == square) {
+                    selected = null // a second tap puts it down
+                }
+            }
+        },
+    ) {
+        val side = size.width / 8
+        val squareSize = Size(side, side)
+        fun place(at: Offset) = (if (flipped) Offset(7 - at.x, 7 - at.y) else at) * side
+        fun draw(piece: Char, pose: Pose) {
+            val at = place(pose.at)
+            withTransform({
+                val pivot = at + Offset(side / 2, side * pose.pivot)
+                rotate(pose.angle, pivot)
+                scale(pose.scale, pose.scale, pivot)
+            }) { drawPiece(look.pieces.getValue(piece), at, side) }
+        }
+        val held = motion.held.takeIf { dragAt != null }
+
+        drawSquares(look.theme)
+        for (square in 0 until 64) {
+            val at = squareTopLeft(square, flipped, side)
+            marks.squares[square]?.let { drawRect(it, at, squareSize) }
+            if (square == selected) clipRect(at.x, at.y, at.x + side, at.y + side) { // it fills the square from under the piece
+                drawCircle(look.theme.highlight, side * mix(0.36f, 0.72f, (since(picked) / 290f).coerceIn(0f, 1f)), at + Offset(side / 2, side / 2))
+            }
+            if (check && board[square] == (if (white) 'K' else 'k')) drawRect(CHECKED.copy(alpha = CHECKED.alpha * alarm(since(alarmed))), at, squareSize)
+        }
+        if (look.coordinates) drawCoordinates(look.theme, flipped, side, measurer)
+
+        // The moving pieces and the nearer ones go over the others, and what is taken under them all.
+        val flights = motion.flights.associateBy { it.to }.filterValues { since(it.began) * tempo < it.lasts }
+        clipRect {
+            for (flight in flights.values) flight.taken?.let { (square, piece) ->
+                val (size, strength) = if (flight.quick) 1f to 1f else burst(since(flight.began) * tempo)
+                val at = squareTopLeft(square, flipped, side)
+                scale(size, at + Offset(side / 2, side * 0.89f)) { drawPiece(look.pieces.getValue(piece), at, side, strength) }
+            }
+        }
+        val promoting = promotions.firstOrNull()?.let(::fromSquare)
+        for (square in (0 until 64).sortedWith(compareBy({ it in flights }, { if (flipped) it else -it }))) {
+            val piece = board[square] ?: continue
+            if (square == selected && held != null || square == promoting) continue
+            val flight = flights[square]
+            if (flight != null) {
+                val t = since(flight.began) * tempo
+                val pose = flight.pose(t, sideways)
+                val length = flight.trail(t)
+                if (length > 0) {
+                    val back = place(flight.from) - place(flight.from + flight.way)
+                    clipRect { drawTrail(place(pose.at) + Offset(side / 2, side / 2), back / back.getDistance(), length * side, side, if (piece.isUpperCase()) Color.White else Color.Black) }
+                }
+                draw(piece, pose)
+            } else {
+                val at = squareTopLeft(square, false, 1f)
+                draw(piece, when {
+                    square == selected && tempo > 0 -> Pose(at, jolt(since(picked)))
+                    check && tempo > 0 && piece == (if (white) 'K' else 'k') -> since(alarmed).let { Pose(at, jolt(it, NOTICED), shiver(it), 0.5f) }
+                    else -> Pose(at)
+                })
+            }
+        }
+        if (look.legalMoves) selected?.let { from -> movesFrom(from).map(::toSquare).toSet() }.orEmpty().forEach { square ->
+            val center = squareTopLeft(square, flipped, side) + Offset(side / 2, side / 2)
+            val size = side * easeOut((since(picked) / 110f).coerceIn(0f, 1f))
+            if (board[square] == null) drawCircle(Color.Black.copy(alpha = 0.15f), size * 0.2f, center)
+            else drawCircle(Color.Black.copy(alpha = 0.15f), size * 0.45f, center, style = Stroke(size * 0.09f))
+        }
+        marks.arrows.sortedBy { it.kind != ArrowKind.BEST }.forEach { drawArrow(it, flipped, side) }
+        marks.badge?.let { (square, _) ->
+            val middle = badgeMiddle(square, flipped, side)
+            val turn = motion.now * 0.45f
+            val praise = praised?.takeIf { tempo > 0 }?.let(::since)
+            if (verdict == null) drawRing(middle, side * BADGE * ringSize(since(shown.first)), turn)
+            else if (praise != null && praise < Praise.LASTS) drawPraise(if (verdict == MoveClass.BRILLIANT) "Brilliant" else "Great Move", verdict.look.color, square, praise,
+                flipped, side, measurer, mark = mark(measurer, if (verdict == MoveClass.BRILLIANT) "!!" else "!", side, 0.46f))
+            else {
+                val came = judgedAt?.let { since(it) / JUDGED } ?: 1f
+                if (came < 0.5f) drawRing(middle, side * BADGE * (1 - 2 * came) * ringSize(since(shown.first)), turn)
+                drawBadge(badge!!, middle, side, came.coerceAtMost(1f))
+            }
+        }
+        for ((square, ending) in endings) {
+            val t = ended?.let(::since) ?: Praise.LASTS
+            if (t < 0) continue
+            val (how, icon) = ending
+            // The loser's is of the king's colour.
+            val color = if (how == Ending.WON || board[square] == 'K') Color.White else Color.Black
+            drawPraise(how.label, how.color, square, t, flipped, side, measurer, 0.78f, if (icon == null) mark(measurer, "½", side, 0.36f) else { at, alpha ->
+                val size = side * 0.37f
+                fun stamp(down: Float, color: Color, alpha: Float) = translate(at.x - size / 2, at.y - size / 2 + down) { with(icon) { draw(Size(size, size), alpha, ColorFilter.tint(color)) } }
+                if (how == Ending.MATED) drawOval(Color.Black.copy(alpha = 0.35f * alpha), at + Offset(-size * 0.42f, size * 0.34f), Size(size * 0.72f, size * 0.09f))
+                else stamp(size * 0.04f, Color.Black, 0.25f * alpha)
+                stamp(0f, color, alpha)
+            })
+        }
+        // The square under the finger, and the piece on it.
+        val under = dragAt?.let { squareAt(it, flipped, side) } ?: letGo?.first
+        val gone = if (dragAt != null) 0f else letGo?.let { (since(it.second) / 160f).coerceIn(0f, 1f) } ?: 1f
+        if (under != null && gone < 1) clipRect {
+            drawCircle(Color.Black.copy(alpha = 0.2f * (1 - gone)), side * (1 + 0.2f * gone), squareTopLeft(under, flipped, side) + Offset(side / 2, side / 2))
+        }
+        val inHand = selected?.let { board[it] }
+        if (inHand != null && held != null && motion.now >= 0) draw(inHand, Pose(held.at, HELD_SCALE, held.angle)) // reading the clock has it drawn again
+    }
+
+    Promotions(promotions, flipped, look, maxWidth / 8) { move ->
+        promotions = emptyList()
+        last[1] = fromSquare(move) to Held(squareTopLeft(toSquare(move), false, 1f)) // it is there already
+        onMove(move)
+    }
+    }
+}
+
+/** The pieces a pawn can become, the queen on the square it gets to and the others on from there, as on Chess.com. */
+@Composable
+private fun Promotions(moves: List<String>, flipped: Boolean, look: BoardLook, side: Dp, choose: (String) -> Unit) {
+    val shown = remember { arrayOf(moves) } // they stay while it closes
+    if (moves.isNotEmpty()) shown[0] = moves
+    val to = toSquare(shown[0].firstOrNull() ?: return)
+    val white = to >= 56
+    val down = white != flipped
+    val order = shown[0].sortedBy { "qnrb".indexOf(it[4]) }.let { if (down) it else it.reversed() }
+    val (edge, motion) = (if (down) Alignment.Top else Alignment.Bottom) to MaterialTheme.motionScheme
+    Box(Modifier.fillMaxSize(), if (down) AbsoluteAlignment.TopLeft else AbsoluteAlignment.BottomLeft) {
+        AnimatedVisibility(moves.isNotEmpty(), Modifier.absoluteOffset(x = side * (if (flipped) 7 - to % 8 else to % 8)),
+            enter = expandVertically(motion.fastEffectsSpec(), edge) + fadeIn(motion.fastEffectsSpec()), exit = shrinkVertically(motion.fastEffectsSpec(), edge) + fadeOut(motion.fastEffectsSpec())) {
+            Column(Modifier.shadow(6.dp).background(Color.White)) {
+                for (move in order) Canvas(Modifier.size(side).clickable(moves.isNotEmpty(), role = Role.Button) { choose(move) }
+                    .semantics { contentDescription = "Promote to ${name(move[4])}" }) {
+                    drawPiece(look.pieces.getValue(if (white) move[4].uppercaseChar() else move[4]), Offset.Zero, size.width)
+                }
+            }
+        }
+    }
+}
+
+private val CHECKED = Color(0x8FE43845)
+

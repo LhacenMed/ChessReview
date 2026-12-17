@@ -6,11 +6,11 @@ import com.github.bhlangonijr.chesslib.move.MoveList
 import com.lhacenmed.chessreview.chess.Explored
 import com.lhacenmed.chessreview.review.PositionEval
 import com.lhacenmed.chessreview.review.positionEval
+import java.util.Locale
+import kotlin.concurrent.thread
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import java.util.Locale
-import kotlin.concurrent.thread
 
 // One Stockfish on half the cores, analysing only the position on screen. Its lines stream in from the first depth,
 // so a best move shows at once and improves while it thinks; a newer position stops it.

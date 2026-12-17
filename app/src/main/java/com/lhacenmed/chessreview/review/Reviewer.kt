@@ -3,6 +3,8 @@ package com.lhacenmed.chessreview.review
 import com.lhacenmed.chessreview.chess.Explored
 import com.lhacenmed.chessreview.engine.EngineLine
 import com.lhacenmed.chessreview.engine.Stockfish
+import java.util.concurrent.Executors
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -11,8 +13,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.concurrent.Executors
-import kotlin.coroutines.coroutineContext
 
 /** Runs Stockfish over whole games. lowerPriority runs first on its thread: the process it starts inherits it. */
 class Reviewer(private val executable: String, private val network: String, private val lowerPriority: () -> Unit = {}) {

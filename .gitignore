@@ -8,8 +8,4 @@ captures/
 .DS_Store
 release.jks
 keystore.properties
-
-# Boards, pieces and sounds made by others, added on this computer only (see the README).
-app/src/main/assets/extra/
-/extra-sounds/
 /graphify-out

@@ -50,34 +50,34 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lhacenmed.chessreview.capture.CaptureService
 import com.lhacenmed.chessreview.chess.Explored
 import com.lhacenmed.chessreview.chess.Tree
-import com.lhacenmed.chessreview.data.OpenGame
+import com.lhacenmed.chessreview.games.OpenGame
+import com.lhacenmed.chessreview.settings.Settings as AppSettings
 import com.lhacenmed.chessreview.sound.Voice
-import com.lhacenmed.chessreview.ui.AnalysisActions
-import com.lhacenmed.chessreview.ui.AnalysisScreen
-import com.lhacenmed.chessreview.ui.Backdrop
-import com.lhacenmed.chessreview.ui.LocalCoach
-import com.lhacenmed.chessreview.ui.LocalNetwork
-import com.lhacenmed.chessreview.ui.coachPicture
-import com.lhacenmed.chessreview.ui.isDark
-import com.lhacenmed.chessreview.ui.TabItem
-import com.lhacenmed.chessreview.ui.CaptureControls
-import com.lhacenmed.chessreview.ui.ChessReviewTheme
-import com.lhacenmed.chessreview.ui.GameScreen
-import com.lhacenmed.chessreview.ui.GamesScreen
 import com.lhacenmed.chessreview.ui.Nav
 import com.lhacenmed.chessreview.ui.Places
-import com.lhacenmed.chessreview.ui.ReviewActions
-import com.lhacenmed.chessreview.ui.ReviewScreen
-import com.lhacenmed.chessreview.ui.Screen
-import com.lhacenmed.chessreview.ui.SettingsHome
-import com.lhacenmed.chessreview.ui.SettingsPage
-import com.lhacenmed.chessreview.ui.SettingsScreen
-import com.lhacenmed.chessreview.ui.SetupScreen
-import com.lhacenmed.chessreview.ui.TopBar
-import com.lhacenmed.chessreview.ui.palette
-import com.lhacenmed.chessreview.ui.readPictures
+import com.lhacenmed.chessreview.ui.analysis.AnalysisActions
+import com.lhacenmed.chessreview.ui.analysis.AnalysisScreen
+import com.lhacenmed.chessreview.ui.analysis.CaptureControls
+import com.lhacenmed.chessreview.ui.analysis.LocalNetwork
+import com.lhacenmed.chessreview.ui.analysis.SetupScreen
+import com.lhacenmed.chessreview.ui.coach.LocalCoach
+import com.lhacenmed.chessreview.ui.coach.coachPicture
+import com.lhacenmed.chessreview.ui.design.Backdrop
+import com.lhacenmed.chessreview.ui.design.ChessReviewTheme
+import com.lhacenmed.chessreview.ui.design.Screen
+import com.lhacenmed.chessreview.ui.design.TabItem
+import com.lhacenmed.chessreview.ui.design.TopBar
+import com.lhacenmed.chessreview.ui.design.isDark
+import com.lhacenmed.chessreview.ui.design.palette
+import com.lhacenmed.chessreview.ui.game.GameScreen
+import com.lhacenmed.chessreview.ui.home.GamesScreen
+import com.lhacenmed.chessreview.ui.player.readPictures
 import com.lhacenmed.chessreview.ui.rememberNav
-import com.lhacenmed.chessreview.data.Settings as AppSettings
+import com.lhacenmed.chessreview.ui.review.ReviewActions
+import com.lhacenmed.chessreview.ui.review.ReviewScreen
+import com.lhacenmed.chessreview.ui.settings.SettingsHome
+import com.lhacenmed.chessreview.ui.settings.SettingsPage
+import com.lhacenmed.chessreview.ui.settings.SettingsScreen
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
                     else -> UiModeManager.MODE_NIGHT_AUTO
                 })
             }
-            ChessReviewTheme(settings.theme, dark) {
+            ChessReviewTheme(settings.background, dark) {
                 CompositionLocalProvider(LocalCoach provides if (settings.coach) coachPicture(settings.coachImage) else null, LocalNetwork provides app.network) { App(settings) }
             }
         }

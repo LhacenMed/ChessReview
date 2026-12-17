@@ -3,8 +3,8 @@ package com.lhacenmed.chessreview.review
 import com.lhacenmed.chessreview.chess.Explored
 import com.lhacenmed.chessreview.chess.play
 
-/** NEXT: the best move after one the user tried. */
-enum class ArrowKind { BEST, IDEA, REPLY, NEXT }
+/** NEXT: the best move after one the user tried; TEST: the move to hear a sound with. */
+enum class ArrowKind { BEST, IDEA, REPLY, NEXT, TEST }
 
 data class Arrow(val from: Int, val to: Int, val kind: ArrowKind)
 

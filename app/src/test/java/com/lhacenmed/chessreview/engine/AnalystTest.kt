@@ -3,11 +3,11 @@ package com.lhacenmed.chessreview.engine
 import com.lhacenmed.chessreview.chess.START_FEN
 import com.lhacenmed.chessreview.chess.explore
 import com.lhacenmed.chessreview.chess.play
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
-import java.io.File
 
 /** Runs the analyst on the computer's own Stockfish, where there is one. */
 class AnalystTest {
