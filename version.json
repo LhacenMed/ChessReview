@@ -1,6 +1,6 @@
 {
-  "versionCode": 102009000,
-  "versionName": "1.2.0",
-  "apkUrl": "https://github.com/LhacenMed/ChessReview/releases/download/v1.2.0/chessreview-1.2.0-release.apk",
-  "notes": "### Added\n\n- Any Chess.com board and piece set is read at once, in every size and place on the screen, with nothing to learn first.\n- New boards and pieces from Chess.com's events are downloaded by themselves.\n- An abandoned game has its own icon, as on Chess.com.\n- Mate and draws show on the kings on the analysis board too, and in moves tried in a review.\n\n### Changed\n\n- Levy is the coach to begin with, Finn is the other one, and their names are shown.\n- The icons of a game's end are white, but for a checkmated black king, and the resignation flag is Chess.com's.\n- In the game history the review star shows only for games without an accuracy.\n\n### Fixed\n\n- In a small window the player below was on top of the board, and in a wide one the names were missing.\n- How an imported game ended was sometimes wrong or missing.\n\n### Removed\n\n- \"Learn my board\", which is no longer needed.\n- The second picture of Levy."
+  "versionCode": 102019000,
+  "versionName": "1.2.1",
+  "apkUrl": "https://github.com/LhacenMed/ChessReview/releases/download/v1.2.1/chessreview-1.2.1-release-arm64-v8a.apk",
+  "notes": "### Added\n\n- Settings › Updates shows the version, the newest release and its changelog, and updates the app.\n- Updates are found by themselves, announced in a notification, and installed while the app is not in use.\n- An Artifact channel, for early builds."
 }

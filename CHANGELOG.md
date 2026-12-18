@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-18
+
+### Added
+
+- Settings › Updates shows the version, the newest release and its changelog, and updates the app.
+- Updates are found by themselves, announced in a notification, and installed while the app is not in use.
+- An Artifact channel, for early builds.
+
 ## [1.2.0] - 2026-12-17
 
 ### Added
