@@ -1,6 +1,6 @@
 {
-  "versionCode": 102019000,
-  "versionName": "1.2.1",
-  "apkUrl": "https://github.com/LhacenMed/ChessReview/releases/download/v1.2.1/chessreview-1.2.1-release-arm64-v8a.apk",
-  "notes": "### Added\n\n- Settings › Updates shows the version, the newest release and its changelog, and updates the app.\n- Updates are found by themselves, announced in a notification, and installed while the app is not in use.\n- An Artifact channel, for early builds."
+  "versionCode": 103009000,
+  "versionName": "1.3.0",
+  "apkUrl": "https://github.com/LhacenMed/ChessReview/releases/download/v1.3.0/chessreview-1.3.0-release-arm64-v8a.apk",
+  "notes": "### Added\n\n- An Analysis tab: paste a PGN or FEN, set up a position, start anew, pick a game or go on with an earlier analysis.\n- The board reader reads boards seen through the camera and in photos, also tilted.\n- \"Reviewing as\" chooses whose key moves a review stops at: yours, White's, Black's or both.\n- \"Arrows\" chooses the coach's arrows, the best move, both or none, and a button flips the board in a review.\n\n### Changed\n\n- One look for all screens, dialogs, buttons and texts.\n- The game history holds only the linked account's games; pasted games are saved analyses.\n\n### Fixed\n\n- A pasted game between other players was reviewed as if you had played Black.\n- Long titles and the actions next to them no longer get in each other's way."
 }

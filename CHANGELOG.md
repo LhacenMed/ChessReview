@@ -6,6 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-18
+
+### Added
+
+- An Analysis tab: paste a PGN or FEN, set up a position, start anew, pick a game or go on with an earlier analysis.
+- The board reader reads boards seen through the camera and in photos, also tilted.
+- "Reviewing as" chooses whose key moves a review stops at: yours, White's, Black's or both.
+- "Arrows" chooses the coach's arrows, the best move, both or none, and a button flips the board in a review.
+
+### Changed
+
+- One look for all screens, dialogs, buttons and texts.
+- The game history holds only the linked account's games; pasted games are saved analyses.
+
+### Fixed
+
+- A pasted game between other players was reviewed as if you had played Black.
+- Long titles and the actions next to them no longer get in each other's way.
+
 ## [1.2.1] - 2026-12-18
 
 ### Added
