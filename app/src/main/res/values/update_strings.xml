@@ -50,14 +50,14 @@
     <string name="updates_current_version">Current version</string>
     <string name="updates_latest_available">Latest: %1$s</string>
     <string name="updates_update_to">Update to %1$s</string>
-    <string name="updates_view_changelog">View changelog</string>
+    <string name="updates_view_changelog">View Changelog</string>
     <string name="updates_preferences_section">Preferences</string>
     <string name="updates_development_section">Development</string>
     <string name="updates_commits_summary">What is coming next, from the development branch</string>
     <string name="updates_status_checking">Checking for the latest release</string>
     <string name="updates_status_current">You are on the latest available release</string>
     <string name="updates_status_debug">Debug builds are not updated in the app</string>
-    <string name="updates_check_for_update">Check for update</string>
+    <string name="updates_check_for_update">Check for Update</string>
     <string name="updates_checking">Checking…</string>
     <string name="updates_check_failed">Could not check for updates</string>
     <string name="updates_error_unknown">Unknown error</string>

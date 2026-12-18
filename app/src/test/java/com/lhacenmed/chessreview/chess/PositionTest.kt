@@ -120,7 +120,7 @@ class PositionTest {
     private fun line(start: String, moves: String) = moves.split(' ').fold(explore(start)) { at, uci -> play(at, uci) }
 
     @Test
-    fun drawsEndTheGameAsOnChessCom() {
+    fun drawsEndTheGame() {
         val there = "g1f3 g8f6 f3g1 f6g8"
         assertNull(line(START_FEN, there).gameOver)
         val third = line(START_FEN, "$there $there") // the start itself was the first time

@@ -86,27 +86,20 @@ private const val STEP_MOST_MS = 320
 
 /**
  * The moves of a reviewed game, each with the coach's view of it. Any move can be tried from any of them, and is judged
- * too; going back to where that started is back in the game. show: goes to a position, null to the report. heading: the
+ * too; going back to where that started is back in the game. side: whose key moves Next stops at, true for
+ * White, null for both. show: goes to a position, null to the report. heading: the
  * position the game is being played on to, move by move.
  */
 @Composable
-fun ReviewBoard(open: OpenGame, report: GameReport, settings: Settings, sounds: Sounds, actions: ReviewActions, index: Int,
+fun ReviewBoard(open: OpenGame, report: GameReport, side: Boolean?, flipped: Boolean, flip: () -> Unit, settings: Settings, sounds: Sounds, actions: ReviewActions, index: Int,
                 heading: MutableState<Int?>, show: (Int?) -> Unit) {
     val game = open.game!!
     val look = rememberBoardLook(settings)
-    val ownWhite = settings.account?.let { game.isWhite(it) }
-    val flipped = ownWhite == false
     val move: ReviewedMove? = report.moves.getOrNull(index - 1)
     var explained by remember(index) { mutableStateOf(false) }
     var beside by remember(index) { mutableStateOf<Beside?>(null) }
     var playing by remember(index) { mutableStateOf<Told?>(null) } // the line that is playing by itself
-    val keyMoves = remember(report, settings.keyMoves, ownWhite) {
-        report.keyMoves(when {
-            ownWhite == null || settings.keyMoves == "both" -> setOf(true, false)
-            settings.keyMoves == "me" -> setOf(ownWhite)
-            else -> setOf(!ownWhite)
-        })
-    }
+    val keyMoves = remember(report, side) { report.keyMoves(if (side == null) setOf(true, false) else setOf(side)) }
     LaunchedEffect(Unit) { runCatching { actions.warmUp() }.onFailure { if (it is CancellationException) throw it } }
 
     // What is known of the positions tried: the game's own ones from the review, the others as the engine gets to them.
@@ -214,23 +207,26 @@ fun ReviewBoard(open: OpenGame, report: GameReport, settings: Settings, sounds: 
             Marks(moveTint(shown.move, best, look.theme), badge = best?.takeIf { settings.badges }?.let { toSquare(shown.move!!) to it }, endings = endings(shown))
         }
         aside?.asking == true -> Marks(if (aside.hint) evalOf(shown)?.best?.let { mapOf(fromSquare(it) to ReplySquare) }.orEmpty() else emptyMap())
-        aside != null -> Marks(moveTint(shown.move, verdict, look.theme),
-            listOfNotNull(evalOf(shown)?.best?.takeIf { settings.bestArrows && judged != null }?.let { Arrow(fromSquare(it), toSquare(it), ArrowKind.NEXT) }),
-            (toSquare(shown.move!!) to verdict).takeIf { settings.badges && !failed }, endings(shown))
-        move == null -> Marks()
-        else -> Marks(
-            moveTint(shown.move, move.verdict, look.theme) + advice?.takeIf { settings.coachArrows }?.let { said ->
-                said.targets.associateWith { TargetSquare } + listOfNotNull(said.replySquare).associateWith { ReplySquare }
-            }.orEmpty(),
-            advice?.arrows.orEmpty().filter { if (it.kind == ArrowKind.BEST) settings.bestArrows else settings.coachArrows },
-            (toSquare(shown.move!!) to move.verdict).takeIf { settings.badges },
-            if (index == report.positions.lastIndex) endings(game, shown.fen) else emptyMap(),
-        )
+        aside == null && move == null -> Marks()
+        else -> { // a move has the same arrows whether it was played or is tried, and one that is tried the answer to it too
+            val wrong = aside != null && aside.quiz == aside.at - 1 && verdict?.bad == true // what was better is still asked for
+            val arrows = advice?.arrows.orEmpty().filter { if (it.kind == ArrowKind.BEST) settings.bestArrows && !wrong else settings.coachArrows }
+            val answer = evalOf(shown)?.best?.takeIf { aside != null && judged != null && settings.bestArrows }?.let { Arrow(fromSquare(it), toSquare(it), ArrowKind.NEXT) }
+            Marks(
+                moveTint(shown.move, verdict, look.theme) + advice?.takeIf { settings.coachArrows }?.let { said ->
+                    said.targets.associateWith { TargetSquare } + listOfNotNull(said.replySquare).associateWith { ReplySquare }
+                }.orEmpty(),
+                arrows + listOfNotNull(answer?.takeIf { arrows.none { arrow -> arrow.from == it.from && arrow.to == it.to } }),
+                (toSquare(shown.move!!) to verdict).takeIf { settings.badges && !failed },
+                if (aside != null) endings(shown) else if (index == report.positions.lastIndex) endings(game, shown.fen) else emptyMap(),
+            )
+        }
     }
 
     BoardLayout(BoardSpace.COACH,
         top = {
             TopBar("Game Review", { show(null) }) {
+                IconAction(R.drawable.ic_flip, "Flip board", onClick = flip)
                 IconAction(R.drawable.ic_analysis, "Analysis board") {
                     if (aside == null) actions.analyse(index, flipped, emptyList()) else actions.analyse(aside.base, flipped, aside.positions.subList(1, aside.at + 1))
                 }

@@ -1,7 +1,8 @@
-package com.lhacenmed.chessreview.games
+package com.lhacenmed.chessreview.platform.chesscom
 
-import com.lhacenmed.chessreview.look.Look
-import com.lhacenmed.chessreview.look.readLook
+import com.lhacenmed.chessreview.games.About
+import com.lhacenmed.chessreview.games.Badge
+import com.lhacenmed.chessreview.games.Streak
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -22,7 +23,7 @@ class AboutTest {
     }
 
     @Test fun `what is missing, hidden or of another kind is left out`() {
-        val nothing = About(null, null, null, null, emptyList(), null, null, null, emptyList())
+        val nothing = About()
         assertEquals(nothing, readAbout(JSONObject("{}")))
         assertEquals(nothing, readAbout(JSONObject("""{"friends": null, "profileOverview": {"userProfile": {"location": "", "bio": null}, "badges": 3},
             "accolades": {"streak": {"streak": {"currentStreak": 0}}, "puzzlePath": {"puzzlePathUserStats": {"currentTier": 2}}, "league": []}, "stats": {}}""")))

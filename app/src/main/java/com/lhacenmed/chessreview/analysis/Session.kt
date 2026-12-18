@@ -49,7 +49,7 @@ data class BoardState(
     val sideAssumed: Boolean = false, // neither a highlighted move nor the moves since the last capture told the side
     val kept: Int = 0, // how many positions at the start of history are the game from before the capture
     val title: String? = null, // what the game is called, if it is one
-    val url: String? = null, // the Chess.com game it is of
+    val url: String? = null, // the chess platform game it is of
     val savedAs: Long? = null, // see Analyses
     val practice: Char? = null, // the colour the user plays against the engine, if they do
 ) {

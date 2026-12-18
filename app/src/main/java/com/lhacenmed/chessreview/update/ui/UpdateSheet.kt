@@ -1,13 +1,13 @@
 package com.lhacenmed.chessreview.update.ui
 
 import android.content.Context
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,14 +20,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.lhacenmed.chessreview.R
+import com.lhacenmed.chessreview.ui.design.PrimaryButton
+import com.lhacenmed.chessreview.ui.design.Type
+import com.lhacenmed.chessreview.ui.design.palette
 import com.lhacenmed.chessreview.update.UpdateRegistry
 import com.lhacenmed.chessreview.update.UpdateState
 import com.lhacenmed.chessreview.update.github.Release
 import com.lhacenmed.chessreview.update.github.ReleaseApk
 import com.lhacenmed.chessreview.update.installedBuild
-import com.lhacenmed.chessreview.ui.design.PrimaryButton
-import com.lhacenmed.chessreview.ui.design.Type
-import com.lhacenmed.chessreview.ui.design.palette
 
 /**
  * A newer version, and what it brings - ArchiveTune's update sheet: its version, its notes, which of its APKs

@@ -15,7 +15,7 @@ class Item(val id: String, val name: String, val about: JSONObject = JSONObject(
 
 class Group(val title: String, val items: List<Item>)
 
-/** Parts that go together, by their ids. One that Chess.com has and the app does not is left out. */
+/** Parts that go together, by their ids. A part that is not given is left as it is. */
 class Theme(val name: String, val parts: Map<Part, String>)
 
 /** Everything that comes with the app to choose from, in the order it is shown: assets/looks, as scripts/build-looks.py makes it. */
@@ -55,7 +55,7 @@ internal fun slug(name: String) = name.lowercase().replace(Regex("[^a-z0-9]+"), 
 
 fun titled(name: String) = name.split('_', ' ', '-').joinToString(" ") { word -> word.replaceFirstChar { it.uppercase() } }
 
-/** Goes before the name of what was loaded from Chess.com, for a player who uses something the app does not come with. */
+/** Goes before the name of what was loaded from a platform, for a player who uses something the app does not come with. */
 const val LOADED = "web:"
 
 /** Where that is kept. */

@@ -7,7 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Moves of one game, with the verdict Chess.com's own review gave them. The evaluations are Stockfish's. */
+/** Moves of one game, with the verdicts a published review gave them. The evaluations are Stockfish's. */
 class MoveClassTest {
     private val afterRa2 = "rn2kb1r/ppp1pppp/8/2P5/1P4P1/P1Nb1P2/R6P/2BK2NR b kq - 1 14"
 

@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -38,6 +37,8 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.lhacenmed.chessreview.R
 
@@ -74,17 +76,25 @@ fun Backdrop(flat: Boolean = false, content: @Composable () -> Unit) {
     }
 }
 
-/** title: null for the app's own name. */
+/** title: null for the app's own name. In the middle, or as near to it as the actions let it; left out where there is no room. */
 @Composable
 fun TopBar(title: String?, back: (() -> Unit)? = null, icon: Int? = null, actions: @Composable RowScope.() -> Unit = {}) {
-    BoxWithConstraints(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp)) {
-        val fits = maxWidth > 320.dp // else the actions would be on top of it
-        if (back != null) IconAction(R.drawable.ic_back, "Back", Modifier.align(Alignment.CenterStart), onClick = back)
-        if (fits) Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
-            if (icon != null) Image(painterResource(icon), null, Modifier.padding(end = 6.dp).size(26.dp))
+    Layout({
+        Row { if (back != null) IconAction(R.drawable.ic_back, "Back", onClick = back) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) Image(painterResource(icon), null, Modifier.padding(end = 8.dp).size(24.dp))
             if (title == null) Logo() else Text(title, style = Type.title, color = palette.textPrimary)
         }
-        Row(Modifier.align(Alignment.CenterEnd), content = actions)
+        Row(content = actions)
+    }, Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp)) { parts, limits ->
+        val (start, name, end) = parts.map { it.measure(Constraints()) }
+        layout(limits.maxWidth, limits.maxHeight) {
+            fun Placeable.at(x: Int) = placeRelative(x, (limits.maxHeight - height) / 2)
+            val last = limits.maxWidth - end.width - name.width
+            start.at(0)
+            if (last >= start.width) name.at(((limits.maxWidth - name.width) / 2).coerceIn(start.width, last))
+            end.at(limits.maxWidth - end.width)
+        }
     }
 }
 

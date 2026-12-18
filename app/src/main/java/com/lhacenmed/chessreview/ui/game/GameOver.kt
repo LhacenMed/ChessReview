@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,7 +40,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -59,6 +57,7 @@ import com.lhacenmed.chessreview.ui.board.Ending
 import com.lhacenmed.chessreview.ui.board.easeOut
 import com.lhacenmed.chessreview.ui.board.mix
 import com.lhacenmed.chessreview.ui.coach.CoachBubble
+import com.lhacenmed.chessreview.ui.design.Corners
 import com.lhacenmed.chessreview.ui.design.IconAction
 import com.lhacenmed.chessreview.ui.design.PrimaryButton
 import com.lhacenmed.chessreview.ui.design.Type
@@ -93,7 +92,7 @@ private fun endings(fen: String, winner: Char?, lost: Ending): Map<Int, Ending> 
     }
 }
 
-// Chess.com's words for how a game of standard chess ends; "lose", which says nothing, is left out.
+// The words for how a game of standard chess ends. Platforms give theirs as these; one that is not here says nothing.
 private val ENDED_BY = mapOf(
     "checkmated" to "by Checkmate", "resigned" to "by Resignation", "timeout" to "on Time", "abandoned" to "by Abandonment",
     "agreed" to "by Agreement", "repetition" to "by Repetition", "stalemate" to "by Stalemate", "insufficient" to "by Insufficient Material",
@@ -125,15 +124,15 @@ fun GameOver(open: OpenGame, own: Boolean?, close: () -> Unit, share: () -> Unit
         val ready = engineReady()
         val motion = MaterialTheme.motionScheme
         LaunchedEffect(Unit) { shown.animateTo(1f, motion.defaultSpatialSpec()) }
-        val shape = RoundedCornerShape(10.dp)
+        val shape = Corners.large
         Column(Modifier.padding(horizontal = 12.dp).widthIn(max = 480.dp).graphicsLayer { alpha = shown.value.coerceIn(0f, 1f); scaleX = mix(0.92f, 1f, shown.value); scaleY = scaleX }
             .clip(shape).background(palette.top).border(1.dp, palette.hairline, shape).verticalScroll(rememberScrollState())) {
             Box(Modifier.fillMaxWidth().background(palette.bottom).height(74.dp).padding(4.dp)) {
                 IconAction(R.drawable.ic_share, "Share Game", Modifier.align(Alignment.TopStart), onClick = share)
                 Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                     val (title, how) = outcome(game, own, open.parsed?.headers?.get("Termination"))
-                    Text(title, style = Type.title.copy(fontSize = 21.sp), color = palette.textPrimary)
-                    if (how.isNotEmpty()) Text(how, style = Type.strong.copy(fontSize = 14.sp), color = palette.textSecondary)
+                    Text(title, style = Type.headline, color = palette.textPrimary)
+                    if (how.isNotEmpty()) Text(how, style = Type.strong, color = palette.textSecondary)
                 }
                 IconAction(R.drawable.ic_close, "Close", Modifier.align(Alignment.TopEnd), onClick = close)
             }
@@ -200,7 +199,7 @@ private fun Count(kind: MoveClass, count: Int, wait: Int) {
             }.graphicsLayer { scaleX = size.value; scaleY = size.value })
             Text("${maxOf(1, (count * part(0f, 450f)).toInt())}", style = Type.score, color = color, modifier = Modifier.padding(start = 8.dp))
         }
-        Text(kind.title, style = Type.strong.copy(fontSize = 13.sp), color = color, modifier = Modifier.padding(top = 3.dp).graphicsLayer { alpha = part(150f, 280f) })
+        Text(kind.title, style = Type.label, color = color, modifier = Modifier.padding(top = 3.dp).graphicsLayer { alpha = part(150f, 280f) })
     }
 }
 

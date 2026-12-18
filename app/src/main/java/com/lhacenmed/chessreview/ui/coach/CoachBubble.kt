@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.verticalScroll
@@ -52,6 +51,7 @@ import com.lhacenmed.chessreview.review.Eval
 import com.lhacenmed.chessreview.review.MoveClass
 import com.lhacenmed.chessreview.ui.board.Badge
 import com.lhacenmed.chessreview.ui.board.EvalChip
+import com.lhacenmed.chessreview.ui.design.Corners
 import com.lhacenmed.chessreview.ui.design.Ink
 import com.lhacenmed.chessreview.ui.design.Type
 import com.lhacenmed.chessreview.ui.design.edged
@@ -73,7 +73,7 @@ fun CoachBubble(text: String?, modifier: Modifier = Modifier, verdict: MoveClass
     val coach = LocalCoach.current.takeIf { roomy }
     val appear = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
     Row(Modifier.fillMaxWidth().padding(horizontal = margin), verticalAlignment = Alignment.Bottom) {
-        if (coach != null) Image(coach, null, Modifier.size(76.dp).clip(RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
+        if (coach != null) Image(coach, null, Modifier.size(76.dp).clip(Corners.large), contentScale = ContentScale.Crop)
         AnimatedContent(Said(text, verdict, title, eval), Modifier.weight(1f), contentAlignment = Alignment.BottomStart, label = "coach",
             contentKey = { if (it.text == null) null else it.title ?: it.text }, transitionSpec = {
                 fadeIn(appear) togetherWith ExitTransition.KeepUntilTransitionsFinished using // over the last one, for the bubble to stay white
@@ -89,7 +89,7 @@ fun CoachBubble(text: String?, modifier: Modifier = Modifier, verdict: MoveClass
                     }, Color.White)
                 }
                 CompositionLocalProvider(LocalContentColor provides Ink) { // it is white in every theme
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).background(Color.White).edged(RoundedCornerShape(10.dp))
+                    Column(Modifier.weight(1f).clip(Corners.large).background(Color.White).edged(Corners.large)
                         .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
                         .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()).heightIn(min = 54.dp, max = 320.dp) // at least, for the tail to be clear of the corner
                         .verticalScroll(key(said.title, said.text) { rememberScrollState() }).padding(horizontal = 16.dp, vertical = 13.dp), Arrangement.Center) {

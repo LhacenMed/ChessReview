@@ -49,6 +49,19 @@ private fun drawn(set: PieceSet, board: KnownBoard, x: Int, y: Int, position: St
     return screen
 }
 
+/** That screen as a camera sees it: larger, turned, from the side, black turned grey, reddish and brighter to the right. */
+private fun photographed(screen: RgbImage): RgbImage {
+    val (width, height) = 1000 to 1500
+    return RgbImage(width, height, IntArray(width * height) {
+        val (x, y) = (it % width - 500) / 2.6 to (it / width - 750) / 2.6
+        val far = 1 + x * 0.0003 - y * 0.0002
+        val (sx, sy) = ((x + y * 0.06) / far + 178).toInt() to ((y - x * 0.06) / far + 228).toInt()
+        val pixel = if (sx in 0 until screen.width && sy in 0 until screen.height) screen.pixels[sy * screen.width + sx] else 0
+        fun seen(shift: Int, cast: Double) = (50 + (pixel shr shift and 0xFF) * cast * (0.75 + x * 0.0003)).toInt().coerceIn(0, 255) shl shift
+        seen(16, 1.05) or seen(8, 0.95) or seen(0, 0.92)
+    })
+}
+
 class BoardReaderTest {
     @Test
     fun phoneScreenshotsReadBackExactly() {
@@ -76,6 +89,14 @@ class BoardReaderTest {
             assertEquals(set.name, MIDDLEGAME, reading.squares.joinToString("") { "${it.symbol ?: '.'}" })
             assertEquals(set.name, listOf(36, 52), reading.squares.indices.filter { reading.squares[it].highlighted })
             assertTrue(set.name, abs(reading.rect.x - x) < 1 && abs(reading.rect.y - y) < 1)
+        }
+    }
+
+    @Test
+    fun aBoardThatACameraSeesIsRead() {
+        for (name in listOf("Endgame Heroes", "Neo", "Alpha")) {
+            val screen = drawn(knowledge.sets.first { it.name == name }, knowledge.boards.first { it.name == "Green" }, 50, 100)
+            assertEquals(name, MIDDLEGAME, read(photographed(screen), knowledge).squares.joinToString("") { "${it.symbol ?: '.'}" })
         }
     }
 

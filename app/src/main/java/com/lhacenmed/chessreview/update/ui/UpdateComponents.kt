@@ -2,22 +2,16 @@ package com.lhacenmed.chessreview.update.ui
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -27,10 +21,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.dp
-import com.lhacenmed.chessreview.ui.design.Green
-import com.lhacenmed.chessreview.ui.design.Type
 import com.lhacenmed.chessreview.ui.design.palette
 import kotlinx.coroutines.launch
 
@@ -82,34 +72,4 @@ internal fun UpdateBottomSheet(
             }
         }
     }
-}
-
-/** A dialog's button - as Chess Review's dialogs have them. */
-@Composable
-internal fun DialogButton(label: String, onClick: () -> Unit) {
-    TextButton(onClick) { Text(label, color = Green) }
-}
-
-/**
- * Sona's dialog: an [icon], a [title], [content] that scrolls, and [buttons] beneath - Chess Review's dialog,
- * in the colour of its bars.
- */
-@Composable
-internal fun UpdateDialog(
-    onDismissRequest: () -> Unit,
-    title: String,
-    icon: Int,
-    buttons: @Composable () -> Unit,
-    dismissButton: (@Composable () -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismissRequest,
-        containerColor = palette.bar,
-        icon = { Icon(painterResource(icon), null, Modifier.size(24.dp), tint = palette.icon) },
-        title = { Text(title, style = Type.title, color = palette.textPrimary) },
-        text = { Column(Modifier.verticalScroll(rememberScrollState()), content = content) },
-        confirmButton = buttons,
-        dismissButton = dismissButton,
-    )
 }

@@ -78,6 +78,24 @@ fun parsePlacement(text: String): Array<Char?> {
     return board
 }
 
+/** A pasted FEN made whole: what it leaves out is filled in, and rights the pieces do not allow are dropped. Throws
+ *  IllegalArgumentException, saying why, if there can be no such position. */
+fun legalFen(text: String): String {
+    val fields = text.trim().split(Regex("\\s+"))
+    val board = parsePlacement(fields[0])
+    val side = fields.getOrNull(1) ?: "w"
+    require(side == "w" || side == "b") { "Not a side to move: $side" }
+    val possible = try {
+        build(List(64) { board[squareAt(it, false)] }, List(64) { false }, false, side == "w", null, null, null)
+    } catch (wrong: PositionError) {
+        throw IllegalArgumentException(wrong.message)
+    }
+    val castling = possible.castlingOptions.filter { it in (fields.getOrNull(2) ?: possible.castlingOptions) }.ifEmpty { "-" }
+    val passing = fields.getOrNull(3)?.takeIf { it in possible.enPassantOptions } ?: "-"
+    val (quiet, number) = (fields.getOrNull(4)?.toIntOrNull()?.coerceAtLeast(0) ?: 0) to (fields.getOrNull(5)?.toIntOrNull()?.coerceAtLeast(1) ?: 1)
+    return "${placement(board)} $side $castling $passing $quiet $number"
+}
+
 /** castling / enPassant: null picks them automatically, "" means none, otherwise the value to use.
  *  earlier: the memory of the previous reading; it only counts if this reading continues the same game. */
 fun build(symbols: List<Char?>, highlighted: List<Boolean>, flipped: Boolean, whiteToMove: Boolean,

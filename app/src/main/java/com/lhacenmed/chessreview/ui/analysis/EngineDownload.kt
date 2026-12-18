@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -48,7 +47,7 @@ fun EngineDownload(modifier: Modifier = Modifier) {
             Icon(painterResource(R.drawable.ic_engine), null, Modifier.size(24.dp), tint = Green)
             Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
                 val now = state
-                Text(if (now is NetworkState.Loading) "Downloading the engine" else "Download the engine", style = Type.smallButton, color = palette.textPrimary)
+                Text(if (now is NetworkState.Loading) "Downloading the engine" else "Download the engine", style = Type.strong, color = palette.textPrimary)
                 Text(when (now) {
                     is NetworkState.Loading -> if (now.total > 0) "${megabytes(now.done)} of ${megabytes(now.total)} MB" else "Connecting…"
                     is NetworkState.Failed -> now.reason
@@ -59,10 +58,10 @@ fun EngineDownload(modifier: Modifier = Modifier) {
         }
         when (val now = state) {
             is NetworkState.Loading ->
-                if (now.total > 0) LinearProgressIndicator({ now.done.toFloat() / now.total }, Modifier.fillMaxWidth(), color = Green, trackColor = palette.raised, drawStopIndicator = {})
-                else LinearProgressIndicator(Modifier.fillMaxWidth(), color = Green, trackColor = palette.raised)
-            is NetworkState.Failed -> PrimaryButton("Try again", Modifier.fillMaxWidth().height(48.dp), onClick = network::load)
-            else -> PrimaryButton("Download", Modifier.fillMaxWidth().height(48.dp), onClick = network::load)
+                if (now.total > 0) LinearProgressIndicator({ now.done.toFloat() / now.total }, Modifier.fillMaxWidth(), color = Green, trackColor = palette.selected, drawStopIndicator = {})
+                else LinearProgressIndicator(Modifier.fillMaxWidth(), color = Green, trackColor = palette.selected)
+            is NetworkState.Failed -> PrimaryButton("Try Again", Modifier.fillMaxWidth(), onClick = network::load)
+            else -> PrimaryButton("Download", Modifier.fillMaxWidth(), onClick = network::load)
         }
     }
 }

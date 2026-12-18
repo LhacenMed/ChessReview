@@ -64,7 +64,7 @@ fun MemberBadge(player: Player?, modifier: Modifier = Modifier) {
 
 @Composable
 fun rememberPlayer(library: Library, name: String, game: Game? = null): Player? =
-    if (game?.imported == true && !library.isLinked(name)) null // someone on Chess.com with that name need not be them
+    if (game?.imported == true && !library.isLinked(name)) null // someone on the platform with that name need not be them
     else produceState(library.knownPlayer(name), name) { library.player(name).collect { value = it } }.value
 
 /** A picture from the web, kept on the phone; null until it is there. */
@@ -94,7 +94,7 @@ private suspend fun picture(url: String, cache: File): Bitmap? = withContext(Dis
     }.getOrNull()
 }
 
-/** The flag of one of Chess.com's country codes; nothing for the few that have none. */
+/** The flag of a country's code; nothing for the few that have none. */
 @Composable
 fun Flag(country: String, modifier: Modifier = Modifier) {
     val assets = LocalContext.current.assets
@@ -102,7 +102,7 @@ fun Flag(country: String, modifier: Modifier = Modifier) {
     if (image != null) Image(image, null, modifier.size(16.dp, 12.dp))
 }
 
-// The codes that are Chess.com's own.
+// The codes that platforms use and no country has.
 private val OWN_COUNTRIES = mapOf("XA" to "Canary Islands", "XB" to "Basque Country", "XC" to "Catalonia", "XE" to "England", "XG" to "Galicia", "XK" to "Kosovo",
     "XO" to "Olympic", "XP" to "Paralympic", "XS" to "Scotland", "XT" to "Chinese Taipei", "XW" to "Wales", "XX" to "International")
 

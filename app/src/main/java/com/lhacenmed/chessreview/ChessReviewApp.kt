@@ -4,7 +4,10 @@ import android.app.Application
 import android.content.Context
 import android.os.Process
 import com.lhacenmed.chessreview.analysis.Analyses
+import com.lhacenmed.chessreview.analysis.SavedAnalysis
 import com.lhacenmed.chessreview.analysis.Session
+import com.lhacenmed.chessreview.chess.Tree
+import com.lhacenmed.chessreview.chess.parsePgn
 import com.lhacenmed.chessreview.engine.Analyst
 import com.lhacenmed.chessreview.engine.EngineNetwork
 import com.lhacenmed.chessreview.games.Library
@@ -20,6 +23,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 
 /** The app's shared parts, for the screens and the capture service alike. */
 class ChessReviewApp : Application() {
@@ -51,6 +55,13 @@ class ChessReviewApp : Application() {
         sounds = Sounds(this, store.settings)
         session.replied = sounds::move
         analyses = Analyses(filesDir.resolve("analyses"))
+        if (!store.importsSaved) scope.launch {
+            library.imported().forEachIndexed { i, (game, pgn) ->
+                val line = runCatching { parsePgn(pgn).positions }.getOrNull() ?: return@forEachIndexed
+                analyses.save(SavedAnalysis(game.endTime * 1000 + i, game.title, game.url, Tree.of(line), line.lastIndex))
+            }
+            store.importsSaved = true
+        }
         // The in-app updater - Sona's: keeps the latest release in view while the app is open, and the work
         // that checks, delivers and installs one while it is closed scheduled as the Updates settings ask.
         UpdateNotifications.createChannels(this)

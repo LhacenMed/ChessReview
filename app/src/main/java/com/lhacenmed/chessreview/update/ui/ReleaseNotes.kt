@@ -72,7 +72,7 @@ private fun boldRuns(text: String): AnnotatedString = buildAnnotatedString {
             return@buildAnnotatedString
         }
         append(text.substring(cursor, open))
-        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
+        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) {
             append(text.substring(open + BOLD.length, close))
         }
         cursor = close + BOLD.length

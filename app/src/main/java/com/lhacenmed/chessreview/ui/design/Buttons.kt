@@ -45,10 +45,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.lhacenmed.chessreview.R
 import com.lhacenmed.chessreview.games.Game
 import kotlinx.coroutines.delay
@@ -94,23 +92,23 @@ fun Modifier.repeating(enabled: Boolean = true, onClick: () -> Unit): Modifier {
 
 val GREEN = listOf(Color(0xFF85BA4F), Color(0xFF5F9A48)) to Color(0xFF457A34)
 
-/** The green button of the one thing to do next: raised, and pressed in when touched. */
-@Composable
-fun PrimaryButton(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) =
-    RaisedButton(GREEN, modifier, enabled, onClick) { Text(label, style = Type.button, color = Color.White, maxLines = 1) }
+private val RED = listOf(Color(0xFFE5554A), Color(0xFFC83F35)) to Color(0xFF8F2C25)
 
+/** The button of the one thing to do next: raised, and pressed in when touched. danger: it cannot be taken back. */
 @Composable
-fun SecondaryButton(label: String, modifier: Modifier = Modifier, icon: Int? = null, enabled: Boolean = true, onClick: () -> Unit) {
+fun PrimaryButton(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) =
+    RaisedButton(if (danger) RED else GREEN, modifier, enabled, onClick) { Text(label, style = Type.button, color = Color.White, maxLines = 1) }
+
+/** The same for anything else: only the colour differs. */
+@Composable
+fun SecondaryButton(label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val colors = if (palette.light) listOf(Color(0xFFFFFFFF), Color(0xFFF3F1EF)) to Color(0xFFCFCBC7)
-        else listOf(Color(0xFF42413F), Color(0xFF3A3635)) to Color(0xFF282523)
-    RaisedButton(colors, modifier, enabled, onClick) {
-        if (icon != null) Icon(painterResource(icon), null, Modifier.padding(end = 10.dp).size(22.dp), tint = palette.textSecondary)
-        Text(label, style = Type.smallButton, color = palette.textSecondary, maxLines = 1)
-    }
+        else listOf(Color(0xFF4A4845), Color(0xFF403D3B)) to Color(0xFF282523)
+    RaisedButton(colors, modifier, enabled, onClick) { Text(label, style = Type.button, color = palette.textPrimary, maxLines = 1) }
 }
 
 @Composable
-fun RaisedButton(colors: Pair<List<Color>, Color>, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit, edge: Dp = 3.dp, corners: Dp = 10.dp, content: @Composable RowScope.() -> Unit) {
+fun RaisedButton(colors: Pair<List<Color>, Color>, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit, edge: Dp = 3.dp, corners: Dp = 12.dp, content: @Composable RowScope.() -> Unit) {
     val touches = remember { MutableInteractionSource() }
     val pressed by touches.collectIsPressedAsState()
     val shape = RoundedCornerShape(corners)
@@ -144,11 +142,9 @@ fun TabItem(icon: Int, label: String, selected: Boolean, modifier: Modifier = Mo
     Column(modifier.heightIn(min = 56.dp).selectable(selected, touches, null, role = Role.Tab, onClick = onClick).padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
         Icon(painterResource(icon), null, Modifier.size(24.dp).graphicsLayer { scaleX = scale; scaleY = scale }, tint = tint)
-        Text(label, style = BAR_LABEL, color = tint, maxLines = 1)
+        Text(label, style = Type.label, color = tint, maxLines = 1)
     }
 }
-
-private val BAR_LABEL = Type.label.copy(fontWeight = FontWeight.Bold, fontSize = 12.6.sp)
 
 /** The controls at the bottom of a screen, with the same room between all of them. */
 @Composable
@@ -160,23 +156,23 @@ fun ControlBar(modifier: Modifier = Modifier, content: @Composable RowScope.() -
 fun BarItem(icon: Int, label: String, modifier: Modifier = Modifier, enabled: Boolean = true,
             repeats: Boolean = false, low: Boolean = false, onClick: () -> Unit) {
     val tint = palette.icon
-    Column(modifier.widthIn(min = if (low) 48.dp else 56.dp).heightIn(min = if (low) 48.dp else 56.dp).clip(RoundedCornerShape(10.dp))
+    Column(modifier.widthIn(min = if (low) 48.dp else 56.dp).heightIn(min = if (low) 48.dp else 56.dp).clip(Corners.large)
         .then(if (repeats) Modifier.repeating(enabled, onClick) else Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick))
         .alpha(if (enabled) 1f else 0.4f).padding(horizontal = if (low) 2.dp else 4.dp, vertical = if (low) 2.dp else 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(if (low) 1.dp else 3.dp, Alignment.CenterVertically)) {
         Icon(painterResource(icon), null, Modifier.size(24.dp), tint = tint)
-        Text(label, style = BAR_LABEL, color = tint, maxLines = 1)
+        Text(label, style = Type.label, color = tint, maxLines = 1)
     }
 }
 
-/** A small choice that is on or off. */
+/** A small choice that is on or off. role: RadioButton for one out of several. */
 @Composable
-fun Chip(label: String, selected: Boolean, icon: Int? = null, onClick: () -> Unit) {
+fun Chip(label: String, selected: Boolean, icon: Int? = null, role: Role = Role.Checkbox, onClick: () -> Unit) {
     val text = if (selected) Color.White else palette.textSecondary
-    Row(Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(if (selected) Green else palette.raised)
-        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
+    Row(Modifier.height(36.dp).clip(Corners.medium).background(if (selected) Green else palette.selected)
+        .selectable(selected, role = role, onClick = onClick).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (icon != null) Icon(painterResource(icon), null, Modifier.size(15.dp), tint = text)
-        Text(label, style = Type.label.copy(fontSize = 13.sp), color = text)
+        Text(label, style = Type.label, color = text)
     }
 }

@@ -14,7 +14,7 @@ class RgbImage(val width: Int, val height: Int, val pixels: IntArray)
 /** x, y: the top left corner; size: the side of the whole board. All in pixels, and seldom whole ones. */
 data class BoardRect(val x: Double, val y: Double, val size: Double)
 
-private const val SMALLEST = 9 // pixels of a square, in the size the search is made at
+internal const val SMALLEST = 9 // pixels of a square, in the size the search is made at
 private const val LEAST_NODES = 12 // of the 49 points where four squares meet
 private const val LEAST_SQUARES = 42 // of the 64 that have the colour they should
 
@@ -34,12 +34,12 @@ fun findBoard(image: RgbImage, knowledge: Knowledge): BoardRect? {
 }
 
 /** side: of one square; squares: how many have the colour they should. */
-private class Found(val x: Double, val y: Double, val side: Double, val squares: Int) { val weight get() = side * squares * squares }
+internal class Found(val x: Double, val y: Double, val side: Double, val squares: Int) { val weight get() = side * squares * squares }
 
 /** Three planes, 0 to 255. */
-private class Small(val width: Int, val height: Int, val planes: Array<IntArray>)
+internal class Small(val width: Int, val height: Int, val planes: Array<IntArray>)
 
-private fun shrink(image: RgbImage, by: Int): Small {
+internal fun shrink(image: RgbImage, by: Int): Small {
     val (width, height) = image.width / by to image.height / by
     val planes = Array(3) { IntArray(width * height) }
     for (y in 0 until height) for (x in 0 until width) {
@@ -54,11 +54,11 @@ private fun shrink(image: RgbImage, by: Int): Small {
     return Small(width, height, planes)
 }
 
-private class Search(private val image: Small, private val knowledge: Knowledge) {
-    private val width = image.width
-    private val height = image.height
+internal class Search(private val image: Small, private val knowledge: Knowledge) {
+    val width = image.width
+    val height = image.height
     private val means = Array(3) { c -> mean3(image.planes[c]) } // of the 3 x 3 pixels around each
-    private val signs = ByteArray(width * height) // 1 or -1 where four squares may meet: which two of them are the light ones
+    val signs = ByteArray(width * height) // 1 or -1 where four squares may meet: which two of them are the light ones
 
     private fun mean3(plane: IntArray): IntArray {
         val out = IntArray(plane.size)
@@ -70,7 +70,7 @@ private class Search(private val image: Small, private val knowledge: Knowledge)
         return out
     }
 
-    private fun markNodes() {
+    fun markNodes() {
         val strength = IntArray(width * height)
         for (y in 4 until height - 4) for (x in 4 until width - 4) {
             // The corner is between this pixel and the one up left of it; the pixels right at the edges are left out.
@@ -100,7 +100,7 @@ private class Search(private val image: Small, private val knowledge: Knowledge)
     }
 
     /** The marked point with that sign nearest to (x, y), as its index, or -1. */
-    private fun near(x: Double, y: Double, sign: Int, reach: Int): Int {
+    fun near(x: Double, y: Double, sign: Int, reach: Int): Int {
         val (cx, cy) = x.roundToInt() to y.roundToInt()
         var found = -1
         var least = Double.MAX_VALUE
@@ -180,7 +180,7 @@ private class Search(private val image: Small, private val knowledge: Knowledge)
                 val (x, y) = grid.left + col * grid.side to grid.top + row * grid.side
                 val slack = grid.side / 4
                 if (x < -slack || y < -slack || x + 8 * grid.side > width + slack || y + 8 * grid.side > height + slack) continue
-                val squares = alike(x, y, grid.side)
+                val squares = alike { across, down -> x + across * grid.side to y + down * grid.side }
                 if (squares > (best?.squares ?: 0)) { best = Found(x, y, grid.side, squares); window = col to row }
             }
             if (best == null) return null
@@ -212,21 +212,38 @@ private class Search(private val image: Small, private val knowledge: Knowledge)
         }
     }
 
-    /** How many of the 64 squares have the colour of the others of their kind, and not of the other kind. */
-    private fun alike(x: Double, y: Double, side: Double): Int {
-        val colors = Array(64) { i -> // of its four corners, where pieces seldom reach, those in the middle
-            val (cx, cy) = x + (i % 8) * side to y + (i / 8) * side
-            IntArray(3) { c ->
-                CORNERS.map { (dx, dy) ->
-                    val px = (cx + dx * side).roundToInt().coerceIn(1, width - 2)
-                    means[c][(cy + dy * side).roundToInt().coerceIn(1, height - 2) * width + px]
-                }.sorted().let { (it[1] + it[2]) / 2 }
+    /** Takes away the marks that are on the stripes a camera sees on a screen: around a corner of squares the colours stay
+     *  the same farther away. */
+    fun leaveOutStripes() {
+        for (i in signs.indices) {
+            if (signs[i].toInt() == 0) continue
+            val (x, y) = i % width to i / width
+            var contrast = 0; var change = 0
+            if (x in 7 until width - 7 && y in 7 until height - 7) for (m in means) {
+                val (a, b) = m[i - 3 * width - 3] to m[i - 3 * width + 2]
+                val (d, e) = m[i + 2 * width - 3] to m[i + 2 * width + 2]
+                contrast += abs(a + e - b - d)
+                change += abs(a - m[i - 6 * width - 6]) + abs(b - m[i - 6 * width + 5]) + abs(d - m[i + 5 * width - 6]) + abs(e - m[i + 5 * width + 5])
             }
+            if (change >= contrast) signs[i] = 0
+        }
+    }
+
+    /** How many of the 64 squares have the colour of the others of their kind, and not of the other kind.
+     *  at: where a point of the board is in the image, in squares from its top left. strict: they differ clearly. */
+    fun alike(strict: Boolean = false, at: (Double, Double) -> Pair<Double, Double>): Int {
+        val colors = Array(64) { i -> // of its four corners, where pieces seldom reach, those in the middle
+            val places = (if (strict) MORE else CORNERS).map { (dx, dy) ->
+                val (px, py) = at(i % 8 + dx, i / 8 + dy)
+                py.roundToInt().coerceIn(1, height - 2) * width + px.roundToInt().coerceIn(1, width - 2)
+            }
+            IntArray(3) { c -> places.map { means[c][it] }.sorted().let { it.subList(it.size / 4, it.size * 3 / 4).sum() * 2 / it.size } }
         }
         val kinds = Array(2) { kind -> IntArray(3) { c -> (0 until 64).filter { (it / 8 + it % 8) % 2 == kind }.map { colors[it][c] }.sorted()[16] } }
         fun off(i: Int, kind: Int) = (0..2).sumOf { abs(colors[i][it] - kinds[kind][it]) }
         val apart = (0..2).sumOf { abs(kinds[0][it] - kinds[1][it]) }
         if (apart < 12) return 0
+        if (strict) return if (apart < 30) 0 else (0 until 64).count { off(it, (it / 8 + it % 8) % 2) * 2 < apart }
         val regular = (0 until 64).count { i -> val kind = (i / 8 + i % 8) % 2; off(i, kind) < off(i, 1 - kind) && off(i, kind) < max(40, apart) }
         if (regular !in 20 until LEAST_SQUARES) return regular
         // Some known boards have more colours than two.
@@ -234,9 +251,10 @@ private class Search(private val image: Small, private val knowledge: Knowledge)
         return if (known >= 50) known else regular
     }
 
-    private companion object {
+    companion object {
         val STEPS = listOf(1 to 0, -1 to 0, 0 to 1, 0 to -1, 1 to 1, -1 to 1, 1 to -1, -1 to -1, 2 to 0, -2 to 0, 0 to 2, 0 to -2)
         val CORNERS = listOf(0.12 to 0.12, 0.88 to 0.12, 0.12 to 0.88, 0.88 to 0.88)
+        val MORE = CORNERS + CORNERS.flatMap { (x, y) -> listOf(x to (y - 0.5) * 0.8 + 0.5, (x - 0.5) * 0.8 + 0.5 to y) } // stripes over a photo are not at all of them
     }
 }
 

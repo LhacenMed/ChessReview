@@ -3,11 +3,11 @@
 
     ./scripts/build-looks.py [folder to keep the downloads in]
 
-Takes the originals from Chess.com and writes each once, as small as it goes without a visible loss:
+Takes the originals from SERVICE and writes each once, as small as it goes without a visible loss:
   - a board that is only two colours is kept as these, any other as a WebP;
   - a piece set is one WebP, six pieces by two colours in the order KQRBNP, without loss where that is smaller;
   - sounds are Opus, without the silence before them; a sound that sets share is there once.
-catalogue.json has their names in the order the app lists them, and which go together as a theme on Chess.com.
+catalogue.json has their names in the order the app lists them, and which go together as a theme.
 Needs ffmpeg, and Pillow and numpy for Python.
 """
 import hashlib, io, json, re, shutil, subprocess, sys, tempfile
@@ -20,7 +20,7 @@ from PIL import Image
 OUT = Path(__file__).resolve().parent.parent / "app/src/main/assets/looks"
 SERVICE = "https://www.chess.com/rpc/chesscom.themes.v2.ThemesService/ListAllThemeElements"
 
-# What the app offers, in its order: names as Chess.com has them.
+# What the app offers, in its order: names as they have there.
 BOARDS = {
     "Standard": ["Green", "Wood", "Brown", "Icy Sea", "Purple", "Blue", "Pink"],
     "Legacy": ["Glass", "Newspaper", "Walnut", "Sky", "Lolz", "Stone", "Bases", "8-Bit", "Marble", "Translucent", "Metal", "Tournament", "Dash",
@@ -43,7 +43,7 @@ SOUNDS = {
     "Legacy": ["Nature", "Metal", "Marble", "Space", "Beat", "Lolz", "Newspaper", "Pebbles", "Chess The Musical",
                "RuneScape - Vannaka & Wise Old Man", "RuneScape - Sliske", "RuneScape - Bentnoze and Wartface", "RuneScape - Bob the Cat"],
 }
-# Themes of Chess.com's that are tests, or say nothing about what they are made of.
+# Themes that are tests, or say nothing about what they are made of.
 NOT_THEMES = {"Dr. Hikaru", "Dr. Hikaru Disrespect", "Stone Capture (test)", "Event - Collegiate Chess League Spring", "Visualization 1",
               "Visualization 2", "Visualization 3", "Visualization 4", "Sam's Theme", "Event - President Cup 2024", "Bots - Chess Pieces", "Events - BCC 2024"}
 RENAMED = {"Bluesky": "Sky", "Hikaru Sea": "Sky and Sea", "Events - Naroditsky Memorial": "Event - Naroditsky Memorial", "Blindfold Pieces": "Blindfold"}
@@ -102,7 +102,7 @@ def main():
 
     for old in ("boards", "pieces", "backgrounds", "sounds"):
         for path in (OUT / old).glob("*"):
-            if path.name != "brilliant.ogg":  # not in the list: from a game review on Chess.com
+            if path.name != "brilliant.ogg":  # not in the list, see docs/CREDITS.md
                 shutil.rmtree(path) if path.is_dir() else path.unlink()
 
     def board(name, item):

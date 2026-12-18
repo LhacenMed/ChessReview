@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
@@ -49,16 +50,22 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lhacenmed.chessreview.capture.CaptureService
 import com.lhacenmed.chessreview.chess.Explored
+import com.lhacenmed.chessreview.chess.START_FEN
 import com.lhacenmed.chessreview.chess.Tree
+import com.lhacenmed.chessreview.chess.explore
+import com.lhacenmed.chessreview.chess.legalFen
+import com.lhacenmed.chessreview.chess.parsePgn
 import com.lhacenmed.chessreview.games.OpenGame
 import com.lhacenmed.chessreview.settings.Settings as AppSettings
 import com.lhacenmed.chessreview.sound.Voice
 import com.lhacenmed.chessreview.ui.Nav
 import com.lhacenmed.chessreview.ui.Places
 import com.lhacenmed.chessreview.ui.analysis.AnalysisActions
+import com.lhacenmed.chessreview.ui.analysis.AnalysisHome
 import com.lhacenmed.chessreview.ui.analysis.AnalysisScreen
 import com.lhacenmed.chessreview.ui.analysis.CaptureControls
 import com.lhacenmed.chessreview.ui.analysis.LocalNetwork
+import com.lhacenmed.chessreview.ui.analysis.SavedList
 import com.lhacenmed.chessreview.ui.analysis.SetupScreen
 import com.lhacenmed.chessreview.ui.coach.LocalCoach
 import com.lhacenmed.chessreview.ui.coach.coachPicture
@@ -71,6 +78,7 @@ import com.lhacenmed.chessreview.ui.design.isDark
 import com.lhacenmed.chessreview.ui.design.palette
 import com.lhacenmed.chessreview.ui.game.GameScreen
 import com.lhacenmed.chessreview.ui.home.GamesScreen
+import com.lhacenmed.chessreview.ui.home.HistoryScreen
 import com.lhacenmed.chessreview.ui.player.readPictures
 import com.lhacenmed.chessreview.ui.rememberNav
 import com.lhacenmed.chessreview.ui.review.ReviewActions
@@ -82,8 +90,10 @@ import com.lhacenmed.chessreview.ui.settings.ChangelogScreen
 import com.lhacenmed.chessreview.ui.settings.CommitsScreen
 import com.lhacenmed.chessreview.update.support.UpdateNotifications
 import com.lhacenmed.chessreview.update.ui.UpdateGate
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 private const val OPENING = 500L // milliseconds, at most
@@ -120,6 +130,7 @@ class MainActivity : ComponentActivity() {
     private fun App(settings: AppSettings) {
         val app = app
         val nav = rememberNav(HOME)
+        val tabs = rememberPagerState { 3 }
         val board by app.session.state.collectAsStateWithLifecycle()
         val analysis by app.analyst.analysis.collectAsStateWithLifecycle()
         val change = app.store::changeSettings
@@ -145,8 +156,21 @@ class MainActivity : ComponentActivity() {
             val (game, parsed) = (open.game ?: return) to (open.parsed ?: return)
             val (tree, at) = tried.fold(Tree.of(parsed.positions) to index) { (tree, at), position -> tree.add(at, position) }
             val evals = open.report?.let { it.positions.map(Explored::fen).zip(it.evals).toMap() }.orEmpty()
-            app.session.open(tree, at, flipped, evals, "${game.white} – ${game.black} ${game.result}", game.url)
+            app.session.open(tree, at, flipped, evals, game.title, game.url)
             nav.open(ANALYSIS)
+        }
+        /** Puts a kept game on the analysis board, at its end, with what its review found. */
+        suspend fun putOnBoard(url: String) {
+            val (game, pgn) = app.library.game(url) ?: return
+            val positions = withContext(Dispatchers.Default) { parsePgn(pgn).positions }
+            val evals = app.library.review(url, settings.depth)?.second?.takeIf { it.size == positions.size }.orEmpty()
+            app.session.open(Tree.of(positions), positions.lastIndex, game.black.equals(settings.account, ignoreCase = true),
+                positions.map(Explored::fen).zip(evals).toMap(), game.title, url)
+        }
+        /** Puts a pasted FEN or PGN on the analysis board. Throws IllegalArgumentException if it is neither. */
+        suspend fun paste(text: String) {
+            if (text.trim().substringBefore(' ').count { it == '/' } == 7) app.session.open(Tree.of(listOf(explore(legalFen(text)))), 0)
+            else putOnBoard(app.library.import(text))
         }
         fun settingsPage(page: SettingsPage) = nav.open("$SETTINGS ${page.name}")
 
@@ -172,8 +196,8 @@ class MainActivity : ComponentActivity() {
                 REVIEW -> {
                     val open = opened(about)
                     ReviewScreen(open, places[about] ?: 0, { places[about] = it }, settings, app.library, app.sounds, ReviewActions(
-                        back = { app.reviews.stop(); nav.back() }, allGames = { app.reviews.stop(); nav.backTo(HOME) },
-                        openSettings = { settingsPage(SettingsPage.REVIEW) }, review = app.reviews::review, stop = app.reviews::stop,
+                        back = { app.reviews.stop(); nav.back() }, allGames = { app.reviews.stop(); tabs.requestScrollToPage(0); nav.backTo(HOME) },
+                        openSettings = { nav.open("$SETTINGS ${SettingsPage.REVIEW.name} $about") }, review = app.reviews::review, stop = app.reviews::stop,
                         analyse = { index, flipped, tried -> analyse(open, index, flipped, tried) },
                         evaluate = app.reviews::evaluate, warmUp = app.reviews::warmUp, release = app.reviews::release,
                         say = voice::say, quiet = voice::stop,
@@ -181,21 +205,31 @@ class MainActivity : ComponentActivity() {
                 }
                 ANALYSIS -> AnalysisScreen(board, settings, analysis, app.session, app.sounds, app.analyses, capture, AnalysisActions(
                     change, { settingsPage(SettingsPage.ENGINE) }, { nav.backTo("$REVIEW $it") }, nav::back))
-                SETUP -> SetupScreen(remember { app.session.setupStart() }, settings.bottom == 'b', settings, { position, side ->
-                    app.session.setUp(position, side).also { if (it == null) nav.back() }
-                }, { text -> app.library.import(text).let { nav.back(); nav.open("$GAME $it") } }, nav::back)
-                SETTINGS -> SettingsScreen(SettingsPage.valueOf(about), settings, change, app.sounds, app.library::followLook, nav::back,
+                HISTORY -> {
+                    val scope = rememberCoroutineScope()
+                    HistoryScreen(app.library, settings.account, { nav.open("$REVIEW $it") }, { scope.launch { putOnBoard(it); nav.open(ANALYSIS) } }, nav::back)
+                }
+                SETUP -> SetupScreen(remember { if (about == NEW) START_FEN else app.session.setupStart() }, settings.bottom == 'b', settings, { position, side ->
+                    app.session.setUp(position, side).also { if (it == null) { nav.back(); nav.open(ANALYSIS) } }
+                }, { text -> paste(text); nav.back(); nav.open(ANALYSIS) }, nav::back)
+                SETTINGS -> SettingsScreen(SettingsPage.valueOf(about.substringBefore(' ')), about.substringAfter(' ', "").ifEmpty { null }?.let { opened(it).game }, settings, change, app.sounds, app.library::followLook, nav::back,
                     openChangelog = { nav.open(CHANGELOG) }, openCommits = { nav.open(COMMITS) })
                 CHANGELOG -> ChangelogScreen(nav::back)
                 COMMITS -> CommitsScreen(nav::back)
-                else -> Home(settings, nav)
+                else -> Home(settings, nav, tabs) {
+                    val capturing by app.capturing.collectAsStateWithLifecycle()
+                    val unsaved = board.savedAs == null && (board.capture != null || board.url != null || (board.tree?.nodes?.size ?: 0) > 1)
+                    AnalysisHome(if (capturing) "Positions from your screen show here" else if (unsaved) board.title ?: "Not saved yet" else null, { nav.open(ANALYSIS) }, { text -> paste(text); nav.open(ANALYSIS); null }, { nav.open("$SETUP $NEW") }, { app.session.reset(); nav.open(ANALYSIS) },
+                        { nav.open(HISTORY) }) { close ->
+                        SavedList(app.analyses, app.session, close) { nav.open(ANALYSIS) }
+                    }
+                }
             }
         }
     }
 
     @Composable
-    private fun Home(settings: AppSettings, nav: Nav) {
-        val tabs = rememberPagerState { 2 }
+    private fun Home(settings: AppSettings, nav: Nav, tabs: PagerState, analysis: @Composable () -> Unit) {
         val scope = rememberCoroutineScope()
         val slide = MaterialTheme.motionScheme.defaultEffectsSpec<Float>() // comes to rest soon: until then the pager takes the taps on a page
         fun show(tab: Int) { scope.launch { tabs.animateScrollToPage(tab, animationSpec = slide) } }
@@ -205,7 +239,8 @@ class MainActivity : ComponentActivity() {
                 // They move over one background.
                 Backdrop { HorizontalPager(tabs) { tab ->
                     when (tab) {
-                        0 -> Screen(underTop = true) { GamesScreen(app.library, settings, { nav.open(ANALYSIS) }, { nav.open("$REVIEW $it") }) { nav.open("$GAME $it") } }
+                        0 -> Screen(underTop = true) { GamesScreen(app.library, settings, { show(1) }, { nav.open("$REVIEW $it") }) { nav.open("$GAME $it") } }
+                        1 -> analysis()
                         else -> Screen {
                             TopBar("Settings")
                             SettingsHome(settings, app.library, { show(0) }) { nav.open("$SETTINGS ${it.name}") }
@@ -215,7 +250,8 @@ class MainActivity : ComponentActivity() {
             }
             Row(Modifier.fillMaxWidth().navigationBarsPadding().selectableGroup()) {
                 TabItem(R.drawable.ic_home, "Home", tabs.targetPage == 0, Modifier.weight(1f)) { show(0) }
-                TabItem(R.drawable.ic_settings, "Settings", tabs.targetPage == 1, Modifier.weight(1f)) { show(1) }
+                TabItem(R.drawable.ic_analysis, "Analysis", tabs.targetPage == 1, Modifier.weight(1f)) { show(1) }
+                TabItem(R.drawable.ic_settings, "Settings", tabs.targetPage == 2, Modifier.weight(1f)) { show(2) }
             }
         }
     }
@@ -266,7 +302,9 @@ class MainActivity : ComponentActivity() {
         const val GAME = "game"
         const val REVIEW = "review"
         const val ANALYSIS = "analysis"
+        const val HISTORY = "history"
         const val SETUP = "setup"
+        const val NEW = "new"
         const val SETTINGS = "settings"
         const val CHANGELOG = "changelog"
         const val COMMITS = "commits"

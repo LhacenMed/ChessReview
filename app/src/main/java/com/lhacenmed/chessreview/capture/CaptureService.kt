@@ -26,6 +26,7 @@ import com.lhacenmed.chessreview.app
 import com.lhacenmed.chessreview.capture.reading.BoardRect
 import com.lhacenmed.chessreview.capture.reading.Knowledge
 import com.lhacenmed.chessreview.capture.reading.ReadError
+import com.lhacenmed.chessreview.capture.reading.Reading
 import com.lhacenmed.chessreview.capture.reading.RgbImage
 import com.lhacenmed.chessreview.capture.reading.findBoard
 import com.lhacenmed.chessreview.capture.reading.read
@@ -41,6 +42,7 @@ import kotlinx.coroutines.withContext
 
 private const val STILL_MS = 300L // no change on screen for this long: nothing is moving
 private const val STILL_ATTEMPTS = 8
+private const val MOVING_ATTEMPTS = 4
 private const val CHANNEL = "capture"
 private const val NOTIFICATION = 1
 
@@ -97,8 +99,8 @@ class CaptureService : Service() {
             val outcome = runCatching {
                 val known = knowledge.await()
                 // Only the board must be still, not what is around it.
-                val image = stillScreen { findBoard(it, known) ?: throw ReadError("No whole chessboard found on the screen") }
-                val reading = withContext(Dispatchers.Default) { read(image, known) }
+                val image = stillScreen { findBoard(it, known) }
+                val reading = if (image == null) movingScreen(known) else withContext(Dispatchers.Default) { read(image, known) }
                 app.session.captured(Capture(reading.squares.map { it.symbol }, reading.squares.map { it.highlighted }, reading.labelsFlipped))
             }
             button.finished(outcome.isSuccess)
@@ -106,32 +108,57 @@ class CaptureService : Service() {
         }
     }
 
-    /** The screen without the button, once nothing on the board is moving: a piece caught mid-move is never read.
-     *  boardOf finds the board in a frame, or throws why it can't. */
-    private suspend fun stillScreen(boardOf: (RgbImage) -> BoardRect): RgbImage {
+    /** Runs `block` while the button is off the screen and the screen mirrored. */
+    private suspend fun <T> withoutButton(block: suspend (FrameSource) -> T): T {
         val frames = frames ?: throw ReadError("The screen capture has stopped")
         val button = button ?: throw ReadError("The screen capture has stopped")
         // The mirror starts before the button hides: hiding it changes the screen, so a frame comes even when
         // nothing else moves.
-        return frames.mirrored { stillFrame(frames, button, boardOf) }
+        return frames.mirrored {
+            button.setHidden(true)
+            try {
+                delay(48) // the button's disappearance reaches the screen
+                block(frames)
+            } finally {
+                button.setHidden(false)
+            }
+        }
     }
 
-    private suspend fun stillFrame(frames: FrameSource, button: FloatingButton, boardOf: (RgbImage) -> BoardRect): RgbImage {
-        button.setHidden(true)
-        try {
-            delay(48) // the button's disappearance reaches the screen
-            var frame = frames.frameAfter(frames.frames, STILL_MS) ?: frames.current()
-                ?: throw ReadError("The screen could not be captured")
-            repeat(STILL_ATTEMPTS) {
-                val next = frames.frameAfter(frames.frames, STILL_MS) ?: return frame // nothing changed
-                val board = withContext(Dispatchers.Default) { boardOf(frame) }
-                if (withContext(Dispatchers.Default) { sameBoard(frame, next, board) }) return next
-                frame = next
-            }
-            throw ReadError("The board kept changing: tap again when nothing is moving")
-        } finally {
-            button.setHidden(false)
+    private suspend fun nextFrame(frames: FrameSource) = frames.frameAfter(frames.frames, STILL_MS) ?: frames.current()
+        ?: throw ReadError("The screen could not be captured")
+
+    /** The screen once nothing on the board is moving: a piece caught mid-move is never read. Null if it is never still,
+     *  as what a camera sees. boardOf finds the board in a frame. */
+    private suspend fun stillScreen(boardOf: (RgbImage) -> BoardRect?): RgbImage? = withoutButton { frames ->
+        var frame = nextFrame(frames)
+        repeat(STILL_ATTEMPTS) {
+            val next = frames.frameAfter(frames.frames, STILL_MS) ?: return@withoutButton frame // nothing changed
+            val board = withContext(Dispatchers.Default) { boardOf(frame) } ?: return@withoutButton null
+            if (withContext(Dispatchers.Default) { sameBoard(frame, next, board) }) return@withoutButton next
+            frame = next
         }
+        null
+    }
+
+    /** The position on a screen that keeps changing, once two frames in a row show the same one. */
+    private suspend fun movingScreen(known: Knowledge): Reading {
+        var last: Reading? = null
+        var error = ReadError("The board kept changing: tap again when nothing is moving")
+        repeat(MOVING_ATTEMPTS) {
+            val frame = withoutButton(::nextFrame)
+            try {
+                val before = last
+                // The pieces stay of the set that they were of.
+                val likely = if (before == null) known else Knowledge(known.sets.filter { it.name == before.set }, known.boards, known.glyphs)
+                val reading = withContext(Dispatchers.Default) { read(frame, likely) }
+                if (before != null && reading.squares.map { it.symbol } == before.squares.map { it.symbol }) return reading
+                last = reading
+            } catch (unread: ReadError) {
+                error = unread
+            }
+        }
+        throw error
     }
 
     private fun sameBoard(a: RgbImage, b: RgbImage, board: BoardRect): Boolean {

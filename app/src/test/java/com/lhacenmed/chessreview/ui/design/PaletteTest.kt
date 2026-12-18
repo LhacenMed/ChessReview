@@ -24,7 +24,7 @@ class PaletteTest {
 
     @Test
     fun `a picture is washed as much as what is over it needs`() {
-        assertEquals(0.3f, washOver(0.2f, 0.1f, dark = true), 0.001f) // as dark as Chess.com has it
+        assertEquals(0.3f, washOver(0.2f, 0.1f, dark = true), 0.001f)
         assertEquals(0.28f, 0.95f * (1 - washOver(0.95f, 0.9f, dark = true)), 0.001f)
         assertEquals(0.82f, washOver(0.2f, 0f, dark = false), 0.001f)
         assertEquals(0.3f, washOver(1f, 1f, dark = false), 0.001f)

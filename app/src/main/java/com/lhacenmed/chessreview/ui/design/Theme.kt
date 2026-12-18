@@ -3,9 +3,12 @@ package com.lhacenmed.chessreview.ui.design
 import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -21,6 +24,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lhacenmed.chessreview.R
 import com.lhacenmed.chessreview.look.background
@@ -37,7 +41,7 @@ class Palette(
     val picture: ImageBitmap? = null, val wash: Color = Color.Transparent, // over the two colours, with a colour over it that keeps what is on top readable
 )
 
-/** The colours that go with a picture: shades of what it is on average. By night it is dimmed as on Chess.com,
+/** The colours that go with a picture: shades of what it is on average. By night it is dimmed,
  *  and a bright one more, for white text; by day it is made pale. */
 private fun over(picture: ImageBitmap, dark: Boolean): Palette {
     val pixels = IntArray(256).also { Bitmap.createScaledBitmap(picture.asAndroidBitmap(), 16, 16, true).getPixels(it, 0, 16, 0, 0, 16, 16) }
@@ -79,21 +83,41 @@ val WhiteSide = Color(0xFFF1F1F1) // White's part of bars and graphs, and Black'
 val BlackSide = Color(0xFF4C4847)
 val Ink = Color(0xFF312D2A) // text on white
 
-/** Titles, buttons and scores; everything else is in the system's own font. */
 val Display = FontFamily(Font(R.font.montserrat_bold, FontWeight.Bold), Font(R.font.montserrat_extrabold, FontWeight.ExtraBold))
 
-/** The chess pieces that stand in moves, drawn as on Chess.com. */
+/** The chess pieces that stand in moves. */
 val Figures = FontFamily(Font(R.font.figures, FontWeight.Bold))
 
+/**
+ * All the text there is in the app, in one of these as it is, and never in a size of its own; only what is drawn as part of
+ * a picture grows with that. Display is for the titles of screens, dialogs and parts of a page, for buttons and for scores.
+ * The rest is in the system's font: what a row, a player or a move is called is `strong`, with a `caption` under it.
+ */
 object Type {
+    val headline = TextStyle(fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 22.sp)
     val title = TextStyle(fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-    val button = TextStyle(fontFamily = Display, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
-    val smallButton = TextStyle(fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+    val button = TextStyle(fontFamily = Display, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+    val heading = TextStyle(fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 15.sp)
     val score = TextStyle(fontFamily = Display, fontWeight = FontWeight.ExtraBold, fontSize = 20.sp)
     val strong = TextStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp)
     val body = TextStyle(fontSize = 15.sp, lineHeight = 20.sp)
     val caption = TextStyle(fontSize = 13.sp, lineHeight = 18.sp)
-    val label = TextStyle(fontWeight = FontWeight.Medium, fontSize = 12.sp)
+    val label = TextStyle(fontWeight = FontWeight.Bold, fontSize = 12.sp)
+    val tiny = TextStyle(fontWeight = FontWeight.Bold, fontSize = 10.sp) // in marks beside a name
+
+    /** For Material's own parts. */
+    val material = Typography(headlineSmall = title, titleLarge = title, titleMedium = strong, titleSmall = strong, bodyLarge = body, bodyMedium = body, bodySmall = caption,
+        labelLarge = strong, labelMedium = label, labelSmall = label)
+}
+
+/** How round things are: cards, dialogs, buttons and fields; what is inside those; and marks beside text. */
+object Corners {
+    val large = RoundedCornerShape(12.dp)
+    val medium = RoundedCornerShape(8.dp)
+    val small = RoundedCornerShape(5.dp)
+
+    /** For Material's own parts. */
+    val material = Shapes(extraSmall = medium, small = medium, medium = large, large = large, extraLarge = large)
 }
 
 /** A verdict's colour and mark. */
@@ -131,6 +155,8 @@ fun ChessReviewTheme(background: String, dark: Boolean = true, content: @Composa
     val chosen = remember(background, dark) { paletteOf(context, background, dark) }
     val base = if (chosen.light) lightColorScheme() else darkColorScheme()
     MaterialTheme(
+        typography = Type.material,
+        shapes = Corners.material,
         motionScheme = MotionScheme.expressive(), // the springs every animation takes
         colorScheme = base.copy(
             primary = Green, onPrimary = Color.White, background = chosen.bottom, onBackground = chosen.textPrimary,

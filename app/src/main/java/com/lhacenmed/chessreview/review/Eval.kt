@@ -19,7 +19,7 @@ data class Eval(val cp: Int, val mate: Int? = null) {
         else -> (if (cp > 0) "+M" else "-M") + mate
     }
 
-    /** How many points the side can expect, 0 to 1: Chess.com's expected points, by the usual logistic curve. */
+    /** How many points the side can expect, 0 to 1, by the usual logistic curve. */
     fun expected(white: Boolean): Double {
         val forWhite = if (mate != null) (if (cp > 0) 1.0 else 0.0) else 1 / (1 + exp(-CURVE * cp))
         return if (white) forWhite else 1 - forWhite

@@ -40,12 +40,10 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -85,7 +83,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.lhacenmed.chessreview.R
 import com.lhacenmed.chessreview.chess.explore
 import com.lhacenmed.chessreview.chess.play
@@ -110,17 +107,19 @@ import com.lhacenmed.chessreview.sound.Sounds
 import com.lhacenmed.chessreview.ui.board.ChessBoard
 import com.lhacenmed.chessreview.ui.board.Marks
 import com.lhacenmed.chessreview.ui.board.moveTint
-import com.lhacenmed.chessreview.ui.design.GREEN
+import com.lhacenmed.chessreview.ui.design.Corners
 import com.lhacenmed.chessreview.ui.design.Green
 import com.lhacenmed.chessreview.ui.design.Menu
 import com.lhacenmed.chessreview.ui.design.Palette
-import com.lhacenmed.chessreview.ui.design.RaisedButton
+import com.lhacenmed.chessreview.ui.design.Popup
+import com.lhacenmed.chessreview.ui.design.PrimaryButton
 import com.lhacenmed.chessreview.ui.design.Section
 import com.lhacenmed.chessreview.ui.design.Type
 import com.lhacenmed.chessreview.ui.design.blurring
 import com.lhacenmed.chessreview.ui.design.isDark
 import com.lhacenmed.chessreview.ui.design.palette
 import com.lhacenmed.chessreview.ui.design.paletteOf
+import com.lhacenmed.chessreview.ui.design.panel
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -208,7 +207,7 @@ private fun Tabs(selected: Int, choose: (Int) -> Unit) {
             val on = i == selected
             Box(Modifier.fillMaxHeight().selectable(on, role = Role.Tab) { choose(i) }.drawBehind { if (on) drawRect(line, Offset(0f, size.height - 3.dp.toPx()), Size(size.width, 2.dp.toPx())) }
                 .padding(horizontal = 16.dp).padding(bottom = 3.dp), Alignment.Center) {
-                Text(title, style = Type.strong.copy(fontSize = 14.sp), color = if (on) palette.textPrimary else palette.textSecondary, maxLines = 1)
+                Text(title, style = Type.strong, color = if (on) palette.textPrimary else palette.textSecondary, maxLines = 1)
             }
         }
     }
@@ -232,7 +231,7 @@ private fun Gallery(part: Part, settings: Settings, change: Change) {
                 item(group.title, { GridItemSpan(maxLineSpan) }) { GroupTitle(group.title, if (i == 0) 13.dp else 19.5.dp, 4.dp) }
                 items(group.items, { it.id }) { item ->
                     val on = item.id == chosen.id
-                    Picture(part, item.id, settings.mode, Modifier.semantics { contentDescription = item.name }.border(2.dp, if (on) Green else Color.Transparent, RoundedCornerShape(10.dp))
+                    Picture(part, item.id, settings.mode, Modifier.semantics { contentDescription = item.name }.border(2.dp, if (on) Green else Color.Transparent, Corners.large)
                         .selectable(on, role = Role.RadioButton) { change { it.with(part, item.id) } }.padding(6.dp).aspectRatio(1f).clip(TILE))
                 }
             }
@@ -261,9 +260,7 @@ private fun Chosen(part: Part, chosen: Item, settings: Settings, change: Change,
     Row(modifier.fillMaxWidth().pointerInput(Unit) { detectTapGestures {} }.navigationBarsPadding().padding(12.dp).heightIn(min = 48.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Picture(part, chosen.id, settings.mode, Modifier.size(48.dp).clip(TILE))
         Text(chosen.name, style = Type.strong, color = palette.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (themes.any { theme -> theme.parts.any { (part, id) -> settings[part] != id } }) RaisedButton(GREEN, Modifier.width(IntrinsicSize.Max).height(40.dp), onClick = { applying = true }) {
-            Text("Apply Theme", style = Type.smallButton.copy(fontSize = 14.sp), color = Color.White, modifier = Modifier.padding(horizontal = 14.dp))
-        }
+        if (themes.any { theme -> theme.parts.any { (part, id) -> settings[part] != id } }) PrimaryButton("Apply Theme", Modifier.width(IntrinsicSize.Max).height(48.dp)) { applying = true }
     }
     if (applying) ApplyTheme(themes, settings, change) { applying = false }
 }
@@ -274,23 +271,19 @@ private fun ApplyTheme(themes: List<Theme>, settings: Settings, change: Change, 
     val context = LocalContext.current
     var theme by remember { mutableStateOf(themes.first()) }
     var left by remember { mutableStateOf(emptySet<Part>()) }
-    AlertDialog(close, containerColor = palette.bar, title = { Text("Apply the ${theme.name} theme", style = Type.title) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (themes.size > 1) Choice("It goes with more than one", themes.map { it to it.name }, theme) { theme = it }
-                for ((part, id) in theme.parts) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                    .toggleable(part !in left, role = Role.Checkbox) { left = if (it) left - part else left + part }.padding(vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                    Picture(part, id, settings.mode, Modifier.size(44.dp).clip(TILE))
-                    Column(Modifier.weight(1f)) {
-                        Text(part.title, style = Type.caption, color = palette.textMuted)
-                        Text(Catalogue.of(context).item(part, id)!!.name, style = Type.strong, color = palette.textPrimary)
-                    }
-                    Checkbox(part !in left, null, colors = CheckboxDefaults.colors(checkedColor = Green, checkmarkColor = Color.White))
-                }
+    val taken = theme.parts.filterKeys { it !in left }
+    Popup("Apply the ${theme.name} theme", close, "Apply" to { close(); change { taken.entries.fold(it) { now, (part, id) -> now.with(part, id) } } }, enabled = taken.isNotEmpty()) {
+        if (themes.size > 1) Choice("It goes with more than one", themes.map { it to it.name }, theme) { theme = it }
+        for ((part, id) in theme.parts) Row(Modifier.fillMaxWidth().clip(Corners.medium)
+            .toggleable(part !in left, role = Role.Checkbox) { left = if (it) left - part else left + part }.padding(vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Picture(part, id, settings.mode, Modifier.size(44.dp).clip(TILE))
+            Column(Modifier.weight(1f)) {
+                Text(part.title, style = Type.caption, color = palette.textMuted)
+                Text(Catalogue.of(context).item(part, id)!!.name, style = Type.strong, color = palette.textPrimary)
             }
-        },
-        confirmButton = { TextButton({ close(); change { theme.parts.filterKeys { it !in left }.entries.fold(it) { now, (part, id) -> now.with(part, id) } } }, enabled = theme.parts.keys.any { it !in left }) { Text("Apply") } },
-        dismissButton = { TextButton(close) { Text("Cancel") } })
+            Checkbox(part !in left, null, colors = CheckboxDefaults.colors(checkedColor = Green, checkmarkColor = Color.White))
+        }
+    }
 }
 
 /** What an item looks like: a board's corner, a set's knight, a background. mode: "light", "dark" or "system". */
@@ -326,7 +319,7 @@ private fun Picture(part: Part, id: String, mode: String, modifier: Modifier) {
 @Composable
 private fun GroupTitle(title: String, above: Dp, below: Dp) {
     if (title.isEmpty()) Spacer(Modifier.height(above))
-    else Text(title.uppercase(), style = Type.strong.copy(fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.8.sp), color = palette.textMuted, textAlign = TextAlign.Center,
+    else Text(title, style = Type.label, color = palette.textMuted, textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(top = above, bottom = below))
 }
 
@@ -341,9 +334,9 @@ private fun SoundList(settings: Settings, change: Change, sample: Sample, choose
     Column {
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
             item("sample") {
-                Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 17.dp).fillMaxWidth().height(40.dp).clip(RoundedCornerShape(5.dp)).background(palette.raised)
+                Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 17.dp).fillMaxWidth().height(48.dp).panel()
                     .clickable(onClickLabel = "Choose the sound to listen to") { choosing = true }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(sample.title, style = Type.strong.copy(fontSize = 14.sp), color = palette.textPrimary, modifier = Modifier.weight(1f))
+                    Text(sample.title, style = Type.strong, color = palette.textPrimary, modifier = Modifier.weight(1f))
                     Icon(painterResource(R.drawable.ic_down), null, Modifier.size(14.dp), tint = palette.icon)
                 }
             }
@@ -355,7 +348,7 @@ private fun SoundList(settings: Settings, change: Change, sample: Sample, choose
                         Box(Modifier.width(32.dp)) { if (on) Icon(painterResource(R.drawable.ic_chosen), "Chosen", Modifier.size(21.dp), tint = Green) }
                         Text(set.name, style = Type.body, color = palette.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Box(Modifier.size(width = 48.dp, height = 56.dp).clickable(onClickLabel = "Listen to ${set.name}") { hear(set.id) }, Alignment.CenterEnd) {
-                            Picture(Part.SOUNDS, set.id, settings.mode, Modifier.size(32.dp).clip(RoundedCornerShape(5.dp)))
+                            Picture(Part.SOUNDS, set.id, settings.mode, Modifier.size(32.dp).clip(Corners.small))
                         }
                     }
                 }
@@ -370,8 +363,8 @@ private fun SoundList(settings: Settings, change: Change, sample: Sample, choose
 @Composable
 private fun More(settings: Settings, change: Change, follow: (Boolean) -> Unit) {
     Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(horizontal = 12.dp).padding(bottom = 24.dp)) {
-        if (settings.account != null) Section("Chess.com") {
-            Toggle("Use my Chess.com theme", settings.followLook, "Board, pieces, background and sounds, as ${settings.account} has them there. They change here when they do there", change = follow)
+        if (settings.account != null && settings.platform.hasLooks) Section("Account") {
+            Toggle("Use my account's theme", settings.followLook, "Board, pieces, background and sounds, as ${settings.account} has them on ${settings.platform.name}. They change here when they do there", change = follow)
         }
         Section("App") {
             Choice("Appearance", listOf("system" to "System", "light" to "Light", "dark" to "Dark"), settings.mode) { value -> change { it.copy(mode = value) } }

@@ -18,7 +18,7 @@ class ReadError(message: String) : Exception(message)
 data class Square(val symbol: Char?, val highlighted: Boolean)
 
 /** squares: 64, row by row from the top left of the screen. labelsFlipped: true if black is at the bottom, null if
- *  nothing on the board tells. set: the name of the pieces. */
+ *  nothing on the board tells. rect: where the board is, or was once a photo was straightened. set: the name of the pieces. */
 class Reading(val squares: List<Square>, val labelsFlipped: Boolean?, val rect: BoardRect, val set: String)
 
 internal const val BOARD = 8 * SIDE
@@ -180,10 +180,13 @@ internal fun View.beside(): Pair<Int, Int>? = listOf((1 to 0) to { i: Int -> i *
     .firstOrNull { (_, square) -> (0..7).count { marked[square(it)] } >= 7 }?.first
 
 /** One square as a set reads it. off: how far the best piece is from what is there, of 1 for every pixel being wrong;
- *  margin: how much farther the next best is; empty: how far an empty square is. */
-internal class Seen(val symbol: Char?, val off: Double, val margin: Double, val empty: Double)
+ *  margin: how much farther the next best is; empty: how far an empty square is; kings: how much farther White's king and
+ *  Black's are. */
+internal class Seen(val symbol: Char?, val off: Double, val margin: Double, val empty: Double, val kings: List<Double>)
 
 internal class Match(val set: PieceSet, val seen: List<Seen>) { val off = seen.sumOf { it.off } }
+
+private val KINGS = listOf(LETTERS.indexOf('K'), LETTERS.indexOf('k'))
 
 /** The board as if its pieces were of that set. step: 2 looks at every other pixel each way. */
 internal fun match(view: View, set: PieceSet, step: Int): Match {
@@ -201,7 +204,7 @@ internal fun match(view: View, set: PieceSet, step: Int): Match {
             empty += emptyOff(at)
         }
         val all = (pixels * MOST).toDouble().coerceAtLeast(1.0)
-        if (empty / all < 0.004) { seen[square] = Seen(null, 0.0, 1.0, 0.0); continue }
+        if (empty / all < 0.004) { seen[square] = Seen(null, 0.0, 1.0, 0.0, listOf(1.0, 1.0)); continue }
         val off = IntArray(LETTERS.length + 1) // of each piece, then of none
         off[LETTERS.length] = empty
         for (k in LETTERS.indices) {
@@ -234,7 +237,7 @@ internal fun match(view: View, set: PieceSet, step: Int): Match {
         val piece = off.indices.minBy { off[it] }
         val best = off[piece]
         val next = off.indices.filter { it != piece }.minOf { off[it] }
-        seen[square] = Seen(LETTERS.getOrNull(piece), best / all, (next - best) / all, empty / all)
+        seen[square] = Seen(LETTERS.getOrNull(piece), best / all, (next - best) / all, empty / all, KINGS.map { (off[it] - best) / all })
         if (piece == LETTERS.length) continue
         val sprite = set.sprites[piece]
         for (y in 0 until sprite.height - SIDE) for (x in 0 until SIDE) {
@@ -255,8 +258,14 @@ private const val CLEAR = 0.012 // how much farther the next best piece must be,
 private const val CLEARER = 0.05 // and how much more when the set as a whole fits badly
 private const val EXPLAINED = 0.92 // of what an empty square would leave unexplained, the most a piece may
 
-/** The position on the screen. */
-fun read(image: RgbImage, knowledge: Knowledge): Reading {
+/** The position on the screen: of a board shown on it, or else of one that a camera sees. */
+fun read(image: RgbImage, knowledge: Knowledge): Reading = try {
+    readShown(image, knowledge)
+} catch (error: ReadError) {
+    runCatching { readPhoto(image, knowledge) }.getOrElse { throw if (it is ReadError) error else it }
+}
+
+internal fun readShown(image: RgbImage, knowledge: Knowledge): Reading {
     val rect = findBoard(image, knowledge) ?: throw ReadError("No whole chessboard found on the screen")
     val view = view(image, rect, knowledge)
     if (view.beside() != null) throw ReadError("No whole chessboard found on the screen")
@@ -275,7 +284,12 @@ internal fun Match.doubt(): Int? {
     val pieces = seen.filter { it.symbol != null }
     val unexplained = pieces.sumOf { it.off } / pieces.sumOf { it.empty }.coerceAtLeast(1e-6)
     val clear = CLEAR + CLEARER * max(0.0, unexplained - 0.3)
-    return (0 until 64).filter { seen[it].margin < clear || seen[it].symbol != null && seen[it].off > EXPLAINED * seen[it].empty }.minByOrNull { seen[it].margin }
+    // There is one king a side: it is another piece only if another square has the king.
+    fun margin(square: Int): Double {
+        val king = "Kk".indexOf(seen[square].symbol ?: ' ')
+        return seen[square].margin + if (king < 0) 0.0 else seen.indices.filter { it != square }.minOf { seen[it].kings[king] }
+    }
+    return (0 until 64).filter { margin(it) < clear || seen[it].symbol?.lowercaseChar() !in setOf(null, 'k') && seen[it].off > EXPLAINED * seen[it].empty }.minByOrNull { seen[it].margin }
 }
 
 /** Whether a game can have these: one king each, no more than 16 pieces and 8 pawns a side, no pawn on the last rows. */
@@ -283,7 +297,7 @@ internal fun possible(symbols: List<Char?>) = listOf(symbols.map { it?.takeIf(Ch
     side.count { it == 'k' } == 1 && side.count { it == 'p' } <= 8 && side.count { it != null } <= 16 && side.withIndex().none { (i, it) -> it == 'p' && i / 8 in setOf(0, 7) }
 }
 
-private fun apart(a: Int, b: Int) = abs((a shr 16 and 0xFF) - (b shr 16 and 0xFF)) + abs((a shr 8 and 0xFF) - (b shr 8 and 0xFF)) + abs((a and 0xFF) - (b and 0xFF))
+internal fun apart(a: Int, b: Int) = abs((a shr 16 and 0xFF) - (b shr 16 and 0xFF)) + abs((a shr 8 and 0xFF) - (b shr 8 and 0xFF)) + abs((a and 0xFF) - (b and 0xFF))
 internal fun between(a: Int, b: Int): Int = listOf(16, 8, 0).sumOf { (((a shr it and 0xFF) + (b shr it and 0xFF)) / 2) shl it }
 
 /** Which squares are not as their board has them, judged by what the pieces leave free. */

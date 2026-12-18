@@ -105,7 +105,7 @@ fun DrawScope.drawCoordinates(theme: BoardTheme, flipped: Boolean, side: Float, 
     }
 }
 
-/** An arrow as Chess.com draws them: straight, or in an L for a knight, its tip in the middle of the square. */
+/** An arrow: straight, or in an L for a knight, its tip in the middle of the square. */
 fun DrawScope.drawArrow(arrow: Arrow, flipped: Boolean, side: Float) {
     val middle = Offset(side / 2, side / 2)
     val start = squareTopLeft(arrow.from, flipped, side) + middle

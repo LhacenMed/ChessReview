@@ -96,7 +96,7 @@ fun pieceSet(name: String, source: String, images: List<Picture>) = PieceSet(nam
     }.toByteArray())
 })
 
-private const val BEHIND = 0x302E2B // Chess.com's background, which shows through some boards
+private const val BEHIND = 0x302E2B // Chess platforms' background, which shows through some boards
 
 fun knownBoard(name: String, source: String, image: Picture, highlight: Int): KnownBoard {
     fun at(side: Int) = image.planes(side, side).let { planes ->

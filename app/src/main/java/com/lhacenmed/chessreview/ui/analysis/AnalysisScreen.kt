@@ -34,8 +34,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -74,8 +72,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lhacenmed.chessreview.R
@@ -117,16 +113,19 @@ import com.lhacenmed.chessreview.ui.design.BarItem
 import com.lhacenmed.chessreview.ui.design.BlackSide
 import com.lhacenmed.chessreview.ui.design.Chip
 import com.lhacenmed.chessreview.ui.design.ControlBar
+import com.lhacenmed.chessreview.ui.design.Corners
 import com.lhacenmed.chessreview.ui.design.GREEN
 import com.lhacenmed.chessreview.ui.design.IconAction
 import com.lhacenmed.chessreview.ui.design.Ink
 import com.lhacenmed.chessreview.ui.design.Menu
+import com.lhacenmed.chessreview.ui.design.Popup
 import com.lhacenmed.chessreview.ui.design.RaisedButton
 import com.lhacenmed.chessreview.ui.design.Screen
 import com.lhacenmed.chessreview.ui.design.TopBar
 import com.lhacenmed.chessreview.ui.design.Type
 import com.lhacenmed.chessreview.ui.design.WhiteSide
 import com.lhacenmed.chessreview.ui.design.palette
+import com.lhacenmed.chessreview.ui.design.panel
 import com.lhacenmed.chessreview.ui.game.endings
 import com.lhacenmed.chessreview.ui.game.share
 import com.lhacenmed.chessreview.ui.settings.Change
@@ -245,7 +244,7 @@ fun AnalysisScreen(board: BoardState, settings: Settings, analysis: Analysis?, s
             else ChessBoard(shown.fen, flipped, look,
                 marks = Marks(
                     moveTint(shown.move, verdict, look.theme).ifEmpty { if (settings.highlightLastMove) shown.marked.associateWith { look.theme.highlight } else emptyMap() },
-                    listOfNotNull(lines?.firstOrNull()?.move?.takeIf { settings.bestArrows }?.let { Arrow(fromSquare(it), toSquare(it), ArrowKind.NEXT) }),
+                    listOfNotNull(lines?.firstOrNull()?.move?.takeIf { settings.boardArrow }?.let { Arrow(fromSquare(it), toSquare(it), ArrowKind.NEXT) }),
                     if (settings.badges && shown.move != null && (verdict != null || judging)) toSquare(shown.move) to verdict else null,
                     endings(shown),
                 ),
@@ -328,18 +327,18 @@ fun AnalysisScreen(board: BoardState, settings: Settings, analysis: Analysis?, s
             scope.launch {
                 analyses.save(SavedAnalysis(id, board.title ?: "$title, ${tree.line().size - 1} moves", board.url, tree, board.at))
                 session.savedAs(id)
-                Toast.makeText(context, "Saved. Find it under Open Saved.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Saved. Find it under Load Previous.", Toast.LENGTH_SHORT).show()
             }
         })
-        add("Open Saved" to { choosing = true })
+        add("Load Previous" to { choosing = true })
         if (tree != null) add("Share" to { share(context, pgn()) })
         if (tree != null) add("Copy PGN" to { copy(context, "PGN", pgn()) })
         if (shown != null) add("Copy FEN" to { copy(context, "FEN", shown.fen) })
         add(capture.label to capture::toggle)
         if (board.resolved != null) add("Correct What Was Read" to { correcting = true })
     })
-    if (correcting) Dialog({ correcting = false }) { Corrections(board, session) }
-    if (choosing) SavedList(analyses, { choosing = false }) { session.open(it.tree, it.at, title = it.title, url = it.url, savedAs = it.id) }
+    if (correcting) Popup("Correct the Position", { correcting = false }) { Corrections(board, session) }
+    if (choosing) SavedList(analyses, session, { choosing = false })
 }
 
 private val GAUGE = 16.dp // how wide the evaluation is beside the board
@@ -365,7 +364,7 @@ private fun copy(context: Context, what: String, text: String) {
 private fun EngineChip(depth: Int?, on: Boolean, toggle: () -> Unit) {
     Box(Modifier.size(48.dp).clip(CircleShape).toggleable(on, role = Role.Switch) { toggle() }.semantics { contentDescription = "Engine" }, Alignment.Center) {
         Icon(painterResource(R.drawable.ic_chip), null, Modifier.size(28.dp).alpha(if (on) 1f else 0.45f), tint = palette.icon)
-        if (on) Text(depth?.toString() ?: "…", style = Type.label.copy(fontWeight = FontWeight.Bold, fontSize = 12.sp), color = palette.top)
+        if (on) Text(depth?.toString() ?: "…", style = Type.label, color = palette.top)
         else Icon(painterResource(R.drawable.ic_pause), "Paused", Modifier.size(12.dp), tint = palette.top)
     }
 }
@@ -384,7 +383,7 @@ private fun Notice(board: BoardState, lines: List<Line>?) {
             "More than one move wins" to lines.map { figured(it.san, shown.whiteToMove) }.reduce { all, move -> all + AnnotatedString(" and ") + move } + AnnotatedString(" both do.")
         else -> return
     }
-    Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(palette.raised).padding(horizontal = 14.dp, vertical = 10.dp)) {
+    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().panel().padding(horizontal = 16.dp, vertical = 12.dp)) {
         Text(title, style = Type.strong, color = palette.textPrimary)
         Text(text as? AnnotatedString ?: AnnotatedString("$text"), style = Type.caption, color = palette.textSecondary)
     }
@@ -397,13 +396,13 @@ private fun Lines(lines: List<Line>?, whiteToMove: Boolean, instead: String?, pl
     Column(Modifier.padding(top = 4.dp)) {
         repeat(LINES) { i ->
             val line = lines?.getOrNull(i)
-            Row(Modifier.fillMaxWidth().height(28.dp).clip(RoundedCornerShape(5.dp)).clickable(enabled = line != null) { line?.let { play(it.move) } },
+            Row(Modifier.fillMaxWidth().height(28.dp).clip(Corners.small).clickable(enabled = line != null) { line?.let { play(it.move) } },
                 Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                 if (line != null) {
                     val ahead = !line.score.contains('-')
-                    Text(line.score.replace("#-", "-M").replace("#", "+M"), style = Type.strong.copy(fontSize = 13.sp), color = if (ahead) Ink else Color.White, maxLines = 1,
+                    Text(line.score.replace("#-", "-M").replace("#", "+M"), style = Type.label, color = if (ahead) Ink else Color.White, maxLines = 1,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.width(54.dp).clip(RoundedCornerShape(5.dp)).background(if (ahead) WhiteSide else BlackSide).padding(vertical = 2.dp))
+                        modifier = Modifier.width(54.dp).clip(Corners.small).background(if (ahead) WhiteSide else BlackSide).padding(vertical = 2.dp))
                     val (numbers, moves) = palette.textMuted to palette.textPrimary
                     val text = remember(line.text, numbers) { written(line.text, whiteToMove, numbers, moves) }
                     val along = key(line.move, whiteToMove) { rememberScrollState() } // it stays where it was pulled while the line grows
@@ -436,7 +435,7 @@ private fun LazyListScope.moves(tree: Tree, rows: List<MoveRow>, at: Int, verdic
     @Composable
     fun Move(i: Int) = MoveLabel(tree[i], tree[tree.nodes[i].parent].whiteToMove, verdict(i), i == at) { goTo(i) }
     itemsIndexed(rows, { _, row -> row.white ?: row.black!! }) { i, row ->
-        Column(Modifier.padding(horizontal = 8.dp).fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(if (i % 2 == 0) palette.textPrimary.copy(alpha = 0.035f) else Color.Transparent)) {
+        Column(Modifier.padding(horizontal = 8.dp).fillMaxWidth().clip(Corners.medium).background(if (i % 2 == 0) palette.textPrimary.copy(alpha = 0.035f) else Color.Transparent)) {
             Row(Modifier.heightIn(min = 38.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("${row.number}.", style = Type.body, color = palette.textMuted, modifier = Modifier.padding(start = 10.dp).width(32.dp))
                 Box(Modifier.weight(1f)) { if (row.white != null) Move(row.white) else Text("…", style = Type.strong, color = palette.textMuted, modifier = Modifier.padding(start = 9.dp)) }
@@ -495,24 +494,26 @@ private fun LazyListScope.explorer(book: Book, play: (String) -> Unit) {
 
 /** The saved analyses: a tap opens one. */
 @Composable
-private fun SavedList(analyses: Analyses, close: () -> Unit, open: (SavedAnalysis) -> Unit) {
+fun SavedList(analyses: Analyses, session: Session, close: () -> Unit, opened: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var all by remember { mutableStateOf<List<Pair<Long, String>>?>(null) }
     LaunchedEffect(Unit) { all = analyses.all() }
     val shown = all ?: return
-    Dialog(close) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(palette.bar).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-            Text(if (shown.isEmpty()) "Nothing saved yet" else "Saved", style = Type.title, color = palette.textPrimary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp))
-            for ((id, title) in shown) Row(Modifier.fillMaxWidth().clickable {
+    Popup("Load Previous", close) {
+        Column {
+            if (shown.isEmpty()) Text("Nothing saved yet", style = Type.body, color = palette.textSecondary)
+            for ((id, title) in shown) Row(Modifier.fillMaxWidth().clip(Corners.medium).clickable {
                 scope.launch {
                     val saved = analyses.open(id)
-                    if (saved != null) open(saved) else Toast.makeText(context, "This one cannot be read", Toast.LENGTH_SHORT).show()
                     close()
+                    if (saved == null) return@launch Toast.makeText(context, "This one cannot be read", Toast.LENGTH_SHORT).show()
+                    session.open(saved.tree, saved.at, title = saved.title, url = saved.url, savedAs = saved.id)
+                    opened()
                 }
-            }.padding(start = 20.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            }, verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
-                    Text(title, style = Type.strong, color = palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(title, style = Type.strong, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(id)), style = Type.caption, color = palette.textMuted)
                 }
                 IconAction(R.drawable.ic_close, "Delete $title") { scope.launch { analyses.delete(id); all = analyses.all() } }
@@ -544,11 +545,11 @@ private fun Corrections(board: BoardState, session: Session) {
     // The captured position as the game has it: the moves since the last capture can settle what the screen could not.
     val captured = board.tree?.get(board.captureAt)
     val fen = captured?.fen ?: resolved.position?.fen
-    Column(Modifier.clip(RoundedCornerShape(12.dp)).background(palette.bar).verticalScroll(rememberScrollState()).padding(20.dp), Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("To move", style = Type.strong, color = palette.textPrimary)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val side = captured?.fen?.split(' ')?.get(1)?.first() ?: resolved.side
-            for ((color, name) in listOf('w' to "White", 'b' to "Black")) Chip(name, side == color) { session.setSide(color) }
+            for ((color, name) in listOf('w' to "White", 'b' to "Black")) Chip(name, side == color, role = Role.RadioButton) { session.setSide(color) }
         }
         val position = resolved.position
         if (position != null && fen != null) {

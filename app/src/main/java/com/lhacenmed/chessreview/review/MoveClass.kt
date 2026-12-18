@@ -3,7 +3,7 @@ package com.lhacenmed.chessreview.review
 import com.lhacenmed.chessreview.chess.Explored
 import com.lhacenmed.chessreview.chess.play
 
-/** Chess.com's verdicts, in the order its report lists them. said: after the move, "e4 is a book move". */
+/** The verdicts on moves, in the order the report lists them. said: after the move, "e4 is a book move". */
 enum class MoveClass(val title: String, val said: String) {
     BRILLIANT("Brilliant", "is brilliant"),
     GREAT("Great", "is a great move"),
@@ -12,7 +12,7 @@ enum class MoveClass(val title: String, val said: String) {
     EXCELLENT("Excellent", "is excellent"),
     GOOD("Good", "is good"),
     BOOK("Book", "is a book move"),
-    FORCED("Forced", "is forced"), // not in that list
+    FORCED("Forced", "is forced"),
     INACCURACY("Inaccuracy", "is an inaccuracy"),
     MISTAKE("Mistake", "is a mistake"),
     MISS("Miss", "is a miss"),
@@ -44,12 +44,12 @@ class Played(
     val only = isBest && before.lines.getOrNull(1)?.let { before.eval.expected(white) - it.eval.expected(white) >= ONLY_MOVE } == true
 }
 
-// Expected points lost, from Chess.com's help page "How are moves classified?".
+// Expected points lost, see docs/MOVES.md.
 private const val EXCELLENT_BELOW = 0.02
 private const val GOOD_BELOW = 0.05
 private const val INACCURACY_BELOW = 0.10
 private const val MISTAKE_BELOW = 0.20
-// The rules it describes without giving numbers.
+// For the verdicts that take more than that.
 private const val ONLY_MOVE = 0.10 // the second best move loses at least this much more
 private const val MATE_HASTENED = 3 // moves sooner
 private const val ALREADY_WON = 0.92

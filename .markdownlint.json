@@ -2,6 +2,6 @@
   "default": true,
   "MD013": false,
   "MD024": { "siblings_only": true },
-  "MD033": { "allowed_elements": ["div", "img"] },
+  "MD033": { "allowed_elements": ["div", "img", "picture", "source", "sub"] },
   "MD041": { "allow_preamble": true }
 }

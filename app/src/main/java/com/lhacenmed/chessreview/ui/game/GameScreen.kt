@@ -43,11 +43,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.lhacenmed.chessreview.R
 import com.lhacenmed.chessreview.chess.Explored
 import com.lhacenmed.chessreview.chess.moveNumber
@@ -66,6 +64,7 @@ import com.lhacenmed.chessreview.ui.board.figured
 import com.lhacenmed.chessreview.ui.board.moveTint
 import com.lhacenmed.chessreview.ui.design.BarItem
 import com.lhacenmed.chessreview.ui.design.ControlBar
+import com.lhacenmed.chessreview.ui.design.Corners
 import com.lhacenmed.chessreview.ui.design.Green
 import com.lhacenmed.chessreview.ui.design.Hint
 import com.lhacenmed.chessreview.ui.design.IconAction
@@ -90,7 +89,7 @@ import kotlinx.coroutines.delay
 private enum class Stage { ARRIVED, ENDING, OVER, MOVES }
 
 private const val RESULT_AFTER = 450L // the screen has slid in by then
-private const val DIALOG_AFTER = 1720L // from the result on, as measured on Chess.com's app
+private const val DIALOG_AFTER = 1720L // from the result on
 
 /** A finished game to step through before it is reviewed. onTop: no other screen is over it; reviewed: the position
  *  its review is at, null before there is one; coming back from there the game is at it too. analyse: opens the analysis
@@ -108,7 +107,7 @@ fun GameScreen(open: OpenGame, onTop: Boolean, reviewed: Int?, settings: Setting
     var stage by rememberSaveable(open.url) { mutableStateOf(Stage.ARRIVED) }
     var index by rememberSaveable(open.url) { mutableIntStateOf(last) }
     var moved by rememberSaveable(open.url) { mutableStateOf(false) } // then what was taken shows in place of the ratings
-    val own = settings.account?.let { name -> if (game.isWhite(name)) true else if (game.black.equals(name, ignoreCase = true)) false else null }
+    val own = game.sideOf(settings.account)
     var flipped by rememberSaveable(open.url) { mutableStateOf(own == false) }
     var menu by remember { mutableStateOf(false) }
     var followed by rememberSaveable(open.url) { mutableStateOf(reviewed) }
@@ -180,11 +179,11 @@ fun GameScreen(open: OpenGame, onTop: Boolean, reviewed: Int?, settings: Setting
             }
         },
     )
-    if (stage == Stage.OVER) GameOver(open, own, ::leave, { share(context, if (game.imported) open.pgn else "${game.white} vs ${game.black}: ${game.url}") }, ::startReview)
+    if (stage == Stage.OVER) GameOver(open, own, ::leave, { share(context, "${game.white} vs ${game.black}: ${game.url}") }, ::startReview)
     if (menu) Menu({ menu = false }, listOf(
         "Game Review" to ::startReview,
-        "Analyze this position" to { analyse(index, flipped) },
-        "Share Game" to { share(context, if (game.imported) open.pgn else "${game.white} vs ${game.black}: ${game.url}") },
+        "Analyse This Position" to { analyse(index, flipped) },
+        "Share Game" to { share(context, "${game.white} vs ${game.black}: ${game.url}") },
         "Export PGN" to { share(context, open.pgn) },
         "Flip Board" to { flipped = !flipped },
         "Settings" to openSettings,
@@ -202,9 +201,6 @@ fun Loading(error: String?, back: () -> Unit) = Screen {
         Text(error, style = Type.body, color = palette.textSecondary, textAlign = TextAlign.Center)
     }
 }
-
-private val PLAYER = Type.strong.copy(fontSize = 14.sp)
-val NAME = Type.strong.copy(fontSize = 14.7.sp) // of players and moves
 
 /** The game's moves in a row under its name, kept around the one shown. */
 @Composable
@@ -225,10 +221,10 @@ private fun GameStrip(line: List<Explored>, index: Int, goTo: (Int) -> Unit) {
     LazyRow(Modifier.fillMaxWidth().height(28.dp), list, verticalAlignment = Alignment.CenterVertically) {
         items(cells.size) { at ->
             val i = cells[at]
-            if (i < 0) Text("${moveNumber(line[-i - 1])}" + if (line[-i - 1].whiteToMove) "." else "…", style = PLAYER.copy(fontWeight = FontWeight.Normal),
+            if (i < 0) Text("${moveNumber(line[-i - 1])}" + if (line[-i - 1].whiteToMove) "." else "…", style = Type.body,
                 color = palette.textPrimary.copy(alpha = 0.42f), modifier = Modifier.padding(start = if (at == 0) 26.3.dp else 24.1.dp, end = 7.2.dp))
-            else Text(figured(line[i].san ?: "…", line[i - 1].whiteToMove), style = NAME, color = palette.textPrimary.copy(alpha = 0.8f), maxLines = 1,
-                modifier = Modifier.padding(start = 3.6.dp, end = if (at == cells.lastIndex) 1.3.dp else 3.6.dp).clip(RoundedCornerShape(4.dp))
+            else Text(figured(line[i].san ?: "…", line[i - 1].whiteToMove), style = Type.strong, color = palette.textPrimary.copy(alpha = 0.8f), maxLines = 1,
+                modifier = Modifier.padding(start = 3.6.dp, end = if (at == cells.lastIndex) 1.3.dp else 3.6.dp).clip(Corners.small)
                     .background(if (i == index) palette.textPrimary.copy(alpha = 0.2f) else Color.Transparent).clickable { goTo(i) }.padding(horizontal = 8.dp, vertical = 0.7.dp))
         }
     }
@@ -236,7 +232,7 @@ private fun GameStrip(line: List<Explored>, index: Int, goTo: (Int) -> Unit) {
 
 /** GM and the like. */
 @Composable
-fun TitleBadge(title: String) = Text(title, style = Type.label.copy(fontWeight = FontWeight.Bold, fontSize = 10.sp), color = Color.White,
+fun TitleBadge(title: String) = Text(title, style = Type.tiny, color = Color.White,
     modifier = Modifier.padding(end = 5.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF8A2C2C)).padding(horizontal = 4.dp, vertical = 1.dp))
 
 /** A player beside the board: who, how strong, and the time they had left. below: what there is to say under that. */
@@ -249,8 +245,8 @@ private fun PlayerBar(player: Player?, name: String, rating: Int, clock: String?
             Row(Modifier.height(18.4.dp), verticalAlignment = Alignment.CenterVertically) { // as high before the flag has loaded
                 MemberBadge(player, Modifier.padding(end = 4.dp))
                 player?.title?.let { TitleBadge(it) }
-                Text(name, style = NAME, color = palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (rating > 0) Text("($rating)", style = NAME.copy(fontWeight = FontWeight.Normal), color = palette.textMuted, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
+                Text(name, style = Type.strong, color = palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (rating > 0) Text("($rating)", style = Type.body, color = palette.textMuted, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
                 if (roomy) {
                     player?.country?.let { Hint(countryName(it)) { Flag(it) } }
                     Flair(player)
@@ -259,8 +255,8 @@ private fun PlayerBar(player: Player?, name: String, rating: Int, clock: String?
             Row(Modifier.height(18.4.dp), verticalAlignment = Alignment.CenterVertically) { below() }
         }
         // Each side's own colour, all along; dimmed for the one who lost.
-        if (clock != null) Box(Modifier.size(if (roomy) 106.dp else 72.dp, 34.dp).alpha(if (lost) 0.45f else 1f).clip(RoundedCornerShape(4.dp)).background(if (white) Color.White else Color(0xFF1C1B19)).padding(end = if (roomy) 22.dp else 10.dp), Alignment.CenterEnd) {
-            Text(clock, style = Type.body.copy(fontSize = 16.2.sp), maxLines = 1, color = if (white) Color(0xFF2F2D2A) else Color.White)
+        if (clock != null) Box(Modifier.size(if (roomy) 106.dp else 72.dp, 34.dp).alpha(if (lost) 0.45f else 1f).clip(Corners.small).background(if (white) Color.White else Color(0xFF1C1B19)).padding(end = if (roomy) 22.dp else 10.dp), Alignment.CenterEnd) {
+            Text(clock, style = Type.body, maxLines = 1, color = if (white) Color(0xFF2F2D2A) else Color.White)
         }
     }
 }
@@ -276,8 +272,8 @@ private fun Rating(timeClass: String, rating: Int, change: Int?, counts: Boolean
         while (shown != rating) { delay(step); shown += (rating - shown).sign }
     }
     TimeIcon(timeClass, 16.dp)
-    Text("$shown", style = PLAYER, color = palette.textPrimary.copy(alpha = 0.86f), modifier = Modifier.padding(start = 4.dp))
-    if (change != null && change != 0) Text("%+d".format(change), style = PLAYER, color = if (change > 0) Green else palette.textSecondary, modifier = Modifier.padding(start = 4.dp))
+    Text("$shown", style = Type.strong, color = palette.textPrimary.copy(alpha = 0.86f), modifier = Modifier.padding(start = 4.dp))
+    if (change != null && change != 0) Text("%+d".format(change), style = Type.strong, color = if (change > 0) Green else palette.textSecondary, modifier = Modifier.padding(start = 4.dp))
 }
 
 /** By kind, "pnbrq": the drawables for White and Black, and how far apart two in a pile stand. */
@@ -298,5 +294,5 @@ private fun Taken(pieces: List<Char>, lead: Int) {
                 .then(if (covered) Modifier.width(apart).wrapContentWidth(Alignment.Start, unbounded = true) else Modifier.padding(end = 3.1.dp)))
         }
     }
-    if (lead > 0) Text("+$lead", style = Type.label.copy(fontWeight = FontWeight.Normal, fontSize = 10.sp), color = palette.textSecondary)
+    if (lead > 0) Text("+$lead", style = Type.tiny, color = palette.textSecondary)
 }

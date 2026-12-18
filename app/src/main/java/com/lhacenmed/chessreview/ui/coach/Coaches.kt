@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.lhacenmed.chessreview.R
 import com.lhacenmed.chessreview.settings.Settings
+import com.lhacenmed.chessreview.ui.design.Corners
 import com.lhacenmed.chessreview.ui.design.Green
 import com.lhacenmed.chessreview.ui.design.Type
 import com.lhacenmed.chessreview.ui.design.palette
@@ -79,13 +79,13 @@ fun Coaches(settings: Settings, change: Change) {
     FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp)) {
         for ((id, name) in listOfNotNull("" to "Levy", own?.let { it to "Yours" }, FINN to "Finn")) {
             val on = id == settings.coachImage
-            Column(Modifier.clip(RoundedCornerShape(12.dp)).selectable(on, role = Role.RadioButton) { change { it.copy(coachImage = id) } }, horizontalAlignment = Alignment.CenterHorizontally) {
-                Image(coachPicture(id), null, Modifier.size(76.dp).border(3.dp, if (on) Green else Color.Transparent, RoundedCornerShape(12.dp))
-                    .padding(5.dp).clip(RoundedCornerShape(8.dp)).background(palette.selected), contentScale = ContentScale.Crop)
+            Column(Modifier.clip(Corners.large).selectable(on, role = Role.RadioButton) { change { it.copy(coachImage = id) } }, horizontalAlignment = Alignment.CenterHorizontally) {
+                Image(coachPicture(id), null, Modifier.size(76.dp).border(3.dp, if (on) Green else Color.Transparent, Corners.large)
+                    .padding(5.dp).clip(Corners.medium).background(palette.selected), contentScale = ContentScale.Crop)
                 Text(name, style = Type.label, color = if (on) palette.textPrimary else palette.textSecondary, modifier = Modifier.padding(vertical = 4.dp))
             }
         }
-        Box(Modifier.size(76.dp).padding(5.dp).clip(RoundedCornerShape(8.dp)).background(palette.selected)
+        Box(Modifier.size(76.dp).padding(5.dp).clip(Corners.medium).background(palette.selected)
             .clickable(role = Role.Button) { pick.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
             .semantics { contentDescription = "Choose a picture from the phone" }, Alignment.Center) {
             Icon(painterResource(R.drawable.ic_plus), null, Modifier.size(24.dp), tint = palette.icon)

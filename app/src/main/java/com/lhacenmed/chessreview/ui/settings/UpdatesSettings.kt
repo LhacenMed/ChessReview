@@ -8,7 +8,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,31 +36,30 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lhacenmed.chessreview.R
 import com.lhacenmed.chessreview.app
+import com.lhacenmed.chessreview.ui.design.Corners
+import com.lhacenmed.chessreview.ui.design.Entry
+import com.lhacenmed.chessreview.ui.design.Green
+import com.lhacenmed.chessreview.ui.design.Popup
+import com.lhacenmed.chessreview.ui.design.PrimaryButton
+import com.lhacenmed.chessreview.ui.design.SecondaryButton
+import com.lhacenmed.chessreview.ui.design.Section
+import com.lhacenmed.chessreview.ui.design.Type
+import com.lhacenmed.chessreview.ui.design.palette
+import com.lhacenmed.chessreview.ui.design.panel
 import com.lhacenmed.chessreview.update.UpdateChannel
 import com.lhacenmed.chessreview.update.UpdateChecker
 import com.lhacenmed.chessreview.update.UpdateRegistry
 import com.lhacenmed.chessreview.update.github.Release
 import com.lhacenmed.chessreview.update.installedBuild
 import com.lhacenmed.chessreview.update.support.toast
-import com.lhacenmed.chessreview.update.ui.DialogButton
 import com.lhacenmed.chessreview.update.ui.NewUpdateSheet
-import com.lhacenmed.chessreview.update.ui.UpdateDialog
 import com.lhacenmed.chessreview.update.ui.UpdateDownloadDialog
 import com.lhacenmed.chessreview.update.ui.startUpdate
-import com.lhacenmed.chessreview.ui.design.Divider
-import com.lhacenmed.chessreview.ui.design.Green
-import com.lhacenmed.chessreview.ui.design.PrimaryButton
-import com.lhacenmed.chessreview.ui.design.SecondaryButton
-import com.lhacenmed.chessreview.ui.design.Section
-import com.lhacenmed.chessreview.ui.design.Type
-import com.lhacenmed.chessreview.ui.design.palette
 import kotlinx.coroutines.launch
 
 /** Where a check the user asked for stands - what the Updates page shows of it. */
@@ -164,7 +162,6 @@ fun ColumnScope.UpdatesSettings(openChangelog: () -> Unit, openCommits: () -> Un
             SecondaryButton(
                 stringResource(if (isChecking) R.string.updates_checking else R.string.updates_check_for_update),
                 Modifier.fillMaxWidth(),
-                icon = R.drawable.ic_sync,
                 enabled = installedBuild.isUpdatable && !isChecking,
                 onClick = ::checkForUpdate,
             )
@@ -208,10 +205,7 @@ fun ColumnScope.UpdatesSettings(openChangelog: () -> Unit, openCommits: () -> Un
     }
 
     Section(stringResource(R.string.updates_development_section)) {
-        Entry(R.drawable.ic_moves, stringResource(R.string.updates_recent_commits), stringResource(R.string.updates_commits_summary),
-            Modifier.clickable(role = Role.Button, onClick = openCommits)) {
-            Icon(painterResource(R.drawable.ic_next), null, Modifier.size(18.dp), tint = palette.textMuted)
-        }
+        Entry(R.drawable.ic_moves, stringResource(R.string.updates_recent_commits), stringResource(R.string.updates_commits_summary), first = true, onClick = openCommits)
     }
 
     when (val current = check) {
@@ -280,9 +274,9 @@ private fun UpdateCard(
     actions: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
-        Modifier.fillMaxWidth().padding(top = 20.dp).clip(RoundedCornerShape(12.dp))
-            .then(if (isHighlighted) Modifier.border(1.dp, Green, RoundedCornerShape(12.dp)) else Modifier)
-            .background(palette.raised).padding(16.dp),
+        Modifier.fillMaxWidth().padding(top = 20.dp).panel()
+            .then(if (isHighlighted) Modifier.border(1.dp, Green, Corners.large) else Modifier)
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -308,30 +302,13 @@ private fun UpdateCard(
 
 /** A dialog that only says something, closed with OK. */
 @Composable
-private fun MessageDialog(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    UpdateDialog(
-        onDismissRequest = onDismiss,
-        title = title,
-        icon = R.drawable.ic_update,
-        buttons = { DialogButton(label = stringResource(android.R.string.ok), onClick = onDismiss) },
-    ) {
-        content()
-    }
-}
+private fun MessageDialog(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) =
+    Popup(title, onDismiss, stringResource(android.R.string.ok) to onDismiss, cancel = null) { content() }
 
 /** A dialog asking before a change: Cancel, or OK to [onConfirm] it. */
 @Composable
-private fun ConfirmationDialog(title: String, onConfirm: () -> Unit, onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    UpdateDialog(
-        onDismissRequest = onDismiss,
-        title = title,
-        icon = R.drawable.ic_update,
-        buttons = { DialogButton(label = stringResource(android.R.string.ok), onClick = onConfirm) },
-        dismissButton = { DialogButton(label = stringResource(android.R.string.cancel), onClick = onDismiss) },
-    ) {
-        content()
-    }
-}
+private fun ConfirmationDialog(title: String, onConfirm: () -> Unit, onDismiss: () -> Unit, content: @Composable () -> Unit) =
+    Popup(title, onDismiss, stringResource(android.R.string.ok) to onConfirm) { content() }
 
 /** Sona's word on its channels, before notifications are turned on. */
 @Composable
@@ -360,7 +337,7 @@ private fun ChannelsExplanation() {
 @Composable
 private fun ChannelExplanation(title: String, lines: List<String>) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(text = title, style = Type.body, fontWeight = FontWeight.SemiBold, color = palette.textPrimary)
+        Text(text = title, style = Type.strong, color = palette.textPrimary)
         lines.forEach { Text(text = it, style = Type.caption, color = palette.textSecondary) }
     }
 }

@@ -15,7 +15,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 // How a board moves. Every effect is a function of the time since it began, in milliseconds, with lengths in squares and
-// angles in degrees clockwise. The numbers were measured frame by frame on Chess.com's app.
+// angles in degrees clockwise.
 
 private fun part(t: Float, from: Float, to: Float) = ((t - from) / (to - from)).coerceIn(0f, 1f)
 internal fun easeOut(x: Float) = 1 - (1 - x) * (1 - x) * (1 - x)

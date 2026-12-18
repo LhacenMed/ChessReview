@@ -53,8 +53,8 @@ fun report(positions: List<Explored>, seen: List<PositionEval>, result: String):
 }
 
 /**
- * How well a side played, 0 to 100. Chess.com does not publish how it gets its number; this was fitted to the ones it
- * gave 154 public games of players rated 100 to 2700, and is 3.7 off on average for games it was not fitted to.
+ * How well a side played, 0 to 100. There is no agreed way to count it; this was fitted to the accuracies
+ * published for 154 public games of players rated 100 to 2700, and is 3.7 off on average for games it was not fitted to.
  */
 fun accuracy(moves: List<Played>): Double {
     if (moves.isEmpty()) return 100.0

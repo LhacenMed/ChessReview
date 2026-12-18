@@ -6,9 +6,12 @@ import com.lhacenmed.chessreview.analysis.Capture
 import com.lhacenmed.chessreview.chess.Explored
 import com.lhacenmed.chessreview.chess.GameMemory
 import com.lhacenmed.chessreview.chess.explore
+import com.lhacenmed.chessreview.games.Game
 import com.lhacenmed.chessreview.look.Catalogue
 import com.lhacenmed.chessreview.look.LOADED
 import com.lhacenmed.chessreview.look.Part
+import com.lhacenmed.chessreview.platform.PLATFORMS
+import com.lhacenmed.chessreview.platform.Platform
 import java.io.File
 import java.util.concurrent.Executors
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,9 +30,10 @@ data class Settings(
     val seconds: Int, // how long to keep thinking about a position; 0: until the next one
     val power: Int = 2, // Stockfish's threads: 1 light, 2 balanced, 0 full (see threadsFor)
     val engineOn: Boolean = true, // off: no analysis until turned back on
-    val account: String? = null, // the linked Chess.com player
-    // Looks; what is not set is as on Chess.com
-    val followLook: Boolean = true, // takes over the linked player's board, pieces, background and sounds from Chess.com
+    val platform: Platform = PLATFORMS.first(), // of the linked player
+    val account: String? = null, // the linked player's name there
+    // Looks
+    val followLook: Boolean = true, // takes over the linked player's board, pieces, background and sounds
     val lookApplied: String? = null, // the last of those taken over; they are again once they change there
     val mode: String = "system", // "light" or "dark", or as the system is
     // By their ids, see look/Catalogue
@@ -46,7 +50,8 @@ data class Settings(
     val depth: Int = STANDARD, // nodes searched per position
     val bestArrows: Boolean = true,
     val coachArrows: Boolean = true,
-    val keyMoves: String = "both", // whose "Next" stops at: "me", "opponent" or "both"
+    val keyMoves: String = "both", // whose the linked player's games are reviewed for: "me" or "both"
+    val sides: Map<String, Char> = emptyMap(), // by their URL, the other games that are reviewed for one side, 'w' or 'b'
     val badges: Boolean = true, // verdicts on the board
     val evalBar: Boolean = true,
     val evalBeside: Boolean = false, // down the board's side, not across the top
@@ -58,7 +63,14 @@ data class Settings(
     // Analysis board
     val engineLines: Boolean = true,
     val liveVerdicts: Boolean = true,
+    val boardArrow: Boolean = true, // to the best move
 ) {
+    /** Whom a game is reviewed for: true for White, false for Black, null for both. */
+    fun reviewedSide(game: Game): Boolean? {
+        val own = game.sideOf(account)
+        return if (own != null) own.takeIf { keyMoves == "me" } else sides[game.url]?.let { it == 'w' }
+    }
+
     operator fun get(part: Part) = when (part) { Part.BOARD -> board; Part.PIECES -> pieces; Part.BACKGROUND -> background; Part.SOUNDS -> sounds }
     fun with(part: Part, id: String) = when (part) {
         Part.BOARD -> copy(board = id); Part.PIECES -> copy(pieces = id); Part.BACKGROUND -> copy(background = id); Part.SOUNDS -> copy(sounds = id)
@@ -89,22 +101,27 @@ class Store(private val context: Context) {
         writer.execute { File(context.filesDir, "look").deleteRecursively(); File(context.filesDir, "board-profile.bin").delete() }
     }
 
+    /** Whether the games pasted into version 1.2 and before, which were in the history, are saved analyses now. */
+    var importsSaved: Boolean
+        get() = prefs.getBoolean("importsSaved", false)
+        set(done) = prefs.edit { putBoolean("importsSaved", done) }
+
     fun changeSettings(change: (Settings) -> Settings) {
         val settings = _settings.updateAndGet(change)
         prefs.edit {
             putString("bottom", settings.bottom.toString()); putInt("thinkSeconds", settings.seconds)
             putInt("power", settings.power); putBoolean("engineOn", settings.engineOn)
-            putString("account", settings.account); putBoolean("followLook", settings.followLook); putString("lookApplied", settings.lookApplied)
+            putString("platform", settings.platform.id); putString("account", settings.account); putBoolean("followLook", settings.followLook); putString("lookApplied", settings.lookApplied)
             putString("mode", settings.mode); putString("coachImage", settings.coachImage)
             for (part in Part.entries) putString("look ${part.folder}", settings[part])
             putBoolean("soundOn", settings.soundOn)
             putBoolean("coordinates", settings.coordinates); putBoolean("legalMoves", settings.legalMoves)
             putBoolean("highlightLastMove", settings.highlightLastMove); putInt("animation", settings.animation)
             putInt("depth", settings.depth); putBoolean("bestArrows", settings.bestArrows); putBoolean("coachArrows", settings.coachArrows)
-            putString("keyMoves", settings.keyMoves); putBoolean("badges", settings.badges); putBoolean("evalBar", settings.evalBar); putBoolean("evalBeside", settings.evalBeside)
+            putString("keyMoves", settings.keyMoves); putStringSet("sides", settings.sides.mapTo(mutableSetOf()) { (url, side) -> "$side$url" }); putBoolean("badges", settings.badges); putBoolean("evalBar", settings.evalBar); putBoolean("evalBeside", settings.evalBeside)
             putBoolean("autoplay", settings.autoplay); putInt("autoplayDelay", settings.autoplayDelay)
             putBoolean("coach", settings.coach); putBoolean("voice", settings.voice)
-            putBoolean("engineLines", settings.engineLines); putBoolean("liveVerdicts", settings.liveVerdicts)
+            putBoolean("engineLines", settings.engineLines); putBoolean("liveVerdicts", settings.liveVerdicts); putBoolean("boardArrow", settings.boardArrow)
         }
     }
 
@@ -115,7 +132,7 @@ class Store(private val context: Context) {
         return Settings(
             bottom = text("bottom", "w").first(), seconds = prefs.getInt("thinkSeconds", default.seconds),
             power = prefs.getInt("power", default.power),
-            engineOn = prefs.getBoolean("engineOn", true), account = prefs.getString("account", null),
+            engineOn = prefs.getBoolean("engineOn", true), platform = prefs.getString("platform", null).let { id -> PLATFORMS.firstOrNull { it.id == id } } ?: default.platform, account = prefs.getString("account", null),
             followLook = prefs.getBoolean("followLook", true), lookApplied = prefs.getString("lookApplied", null).takeIf { null !in ids.values }, // what is not there is loaded again
             mode = text("mode", if (prefs.getString("theme", null) == "light") "light" else default.mode), // a theme of its own once
             coachImage = text("coachImage", default.coachImage).takeIf { "levy" !in it }.orEmpty(),
@@ -124,10 +141,12 @@ class Store(private val context: Context) {
             highlightLastMove = prefs.getBoolean("highlightLastMove", true), animation = prefs.getInt("animation", default.animation),
             depth = prefs.getInt("depth", default.depth), bestArrows = prefs.getBoolean("bestArrows", true),
             coachArrows = prefs.getBoolean("coachArrows", true), keyMoves = text("keyMoves", default.keyMoves),
+            sides = prefs.getStringSet("sides", null).orEmpty().associate { it.drop(1) to it.first() },
             badges = prefs.getBoolean("badges", true), evalBar = prefs.getBoolean("evalBar", true), evalBeside = prefs.getBoolean("evalBeside", false),
             autoplay = prefs.getBoolean("autoplay", true), autoplayDelay = prefs.getInt("autoplayDelay", default.autoplayDelay),
             coach = prefs.getBoolean("coach", true), voice = prefs.getBoolean("voice", false),
             engineLines = prefs.getBoolean("engineLines", true), liveVerdicts = prefs.getBoolean("liveVerdicts", true),
+            boardArrow = prefs.getBoolean("boardArrow", prefs.getBoolean("bestArrows", true)), // they were one setting
         ).let { ids.entries.fold(it) { settings, (part, id) -> if (id == null) settings else settings.with(part, id) } }
     }
 
@@ -136,7 +155,7 @@ class Store(private val context: Context) {
         val key = when (part) { Part.BOARD -> "boardTheme"; Part.BACKGROUND -> "background"; else -> part.folder }
         val kept = prefs.getString(key, null)?.ifEmpty { null } ?: return Catalogue.DEFAULTS[part]
         val id = kept.substringAfter(':')
-        val now = when { // what it loaded itself has Chess.com's names already
+        val now = when { // what it loaded itself has its name of today already
             kept.startsWith(LOADED) -> id
             part == Part.BACKGROUND && id == "classic" -> "standard"
             else -> RENAMED["${part.folder}/$id"] ?: id

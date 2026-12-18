@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,7 +48,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lhacenmed.chessreview.R
 import com.lhacenmed.chessreview.games.About
@@ -60,6 +58,7 @@ import com.lhacenmed.chessreview.games.Sync
 import com.lhacenmed.chessreview.look.rememberBoardLook
 import com.lhacenmed.chessreview.settings.Settings
 import com.lhacenmed.chessreview.ui.board.drawPiece
+import com.lhacenmed.chessreview.ui.design.Corners
 import com.lhacenmed.chessreview.ui.design.Hint
 import com.lhacenmed.chessreview.ui.design.Tip
 import com.lhacenmed.chessreview.ui.design.Type
@@ -81,10 +80,8 @@ import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
-private val VALUE = Type.smallButton.copy(fontSize = 13.5.sp)
-private val HEADING = Type.smallButton.copy(fontSize = 14.sp)
 
-/** The linked player on top of their games, as on their page on Chess.com. */
+/** The linked player on top of their games. */
 @Composable
 fun Profile(library: Library, account: String, settings: Settings, standing: Standing?, sync: Sync) = BoxWithConstraints(Modifier.fillMaxWidth()) {
     val player = rememberPlayer(library, account)
@@ -104,20 +101,20 @@ fun Profile(library: Library, account: String, settings: Settings, standing: Sta
                         MemberBadge(player, Modifier.padding(end = 4.dp))
                         player?.title?.let { TitleBadge(it) }
                     }
-                    Text(player?.username ?: account, style = Type.smallButton.copy(fontSize = when (under) { 0 -> 22.sp; 1 -> 19.sp; else -> 16.sp }), color = palette.textPrimary, maxLines = 1,
+                    Text(player?.username ?: account, style = when (under) { 0 -> Type.headline; 1 -> Type.title; else -> Type.heading }, color = palette.textPrimary, maxLines = 1,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     player?.country?.let { Hint(countryName(it)) { Flag(it) } }
                     if (player?.flair?.contains("/System/") != true) Flair(player) // those everyone of a kind has, which the badges say
                 }
                 player?.name?.let {
                     Box(Modifier.padding(top = 2.dp).heightIn(min = 20.dp), Alignment.CenterStart) {
-                        Text(it, style = Type.strong.copy(fontSize = 14.sp), color = palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(it, style = Type.strong, color = palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 about?.location?.let {
                     Row(Modifier.heightIn(min = 17.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
                         Icon(painterResource(R.drawable.ic_place), "Location", Modifier.size(12.dp), tint = palette.textMuted)
-                        Text(it, style = Type.strong.copy(fontSize = 14.sp), color = palette.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(it, style = Type.strong, color = palette.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 about?.badges?.ifEmpty { null }?.let { badges ->
@@ -125,7 +122,7 @@ fun Profile(library: Library, account: String, settings: Settings, standing: Sta
                 }
             }
         }
-        about?.status?.let { Text(it, style = Type.body.copy(fontSize = 14.sp), color = palette.textSecondary, maxLines = 3, overflow = TextOverflow.Ellipsis,
+        about?.status?.let { Text(it, style = Type.body, color = palette.textSecondary, maxLines = 3, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 12.dp).padding(top = 12.dp)) }
         Row(Modifier.padding(horizontal = 12.dp).padding(top = 12.dp).fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
             Fact(player?.joined?.let { DATE.format(Instant.ofEpochSecond(it).atZone(ZoneId.systemDefault())) }, "Joined")
@@ -136,23 +133,23 @@ fun Profile(library: Library, account: String, settings: Settings, standing: Sta
         about?.let { Cards(it) }
         val ratings = about?.ratings?.ifEmpty { null } ?: standing?.ratings.orEmpty()
         if (ratings.isNotEmpty()) {
-            Text("Stats", style = HEADING, color = palette.textPrimary, modifier = Modifier.padding(start = 12.dp, top = 28.dp, bottom = 12.dp))
+            Text("Stats", style = Type.heading, color = palette.textPrimary, modifier = Modifier.padding(start = 12.dp, top = 28.dp, bottom = 12.dp))
             val shown = ratings.filter { (kind) -> kind in RATED }
             val few = square * columns >= 12.dp + 118.dp * shown.size // then they share the width
             Row((if (few) Modifier else Modifier.horizontalScroll(rememberScrollState())).padding(horizontal = 12.dp), Arrangement.spacedBy(12.dp)) {
                 for ((kind, rating) in shown) RATED[kind]?.let { (icon, name) -> Column((if (few) Modifier.weight(1f).height(106.dp) else Modifier.size(106.dp)).panel(), Arrangement.Center, Alignment.CenterHorizontally) {
                     Image(painterResource(icon), null, Modifier.size(40.dp))
-                    Text("$rating", style = Type.smallButton.copy(fontSize = 16.sp), color = palette.textPrimary.copy(alpha = 0.87f), modifier = Modifier.padding(top = 8.dp))
-                    Text(name, style = Type.strong.copy(fontSize = 12.sp), color = palette.textMuted, modifier = Modifier.padding(top = 2.5.dp))
+                    Text("$rating", style = Type.heading, color = palette.textPrimary.copy(alpha = 0.87f), modifier = Modifier.padding(top = 8.dp))
+                    Text(name, style = Type.label, color = palette.textMuted, modifier = Modifier.padding(top = 2.5.dp))
                 } }
             }
         }
         Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 28.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Game History", style = HEADING, color = palette.textPrimary)
-            if (standing != null) Text("%,d".format(standing.games), style = Type.strong.copy(fontSize = 11.sp), color = palette.textSecondary,
-                modifier = Modifier.padding(start = 5.dp).clip(RoundedCornerShape(8.dp)).background(palette.textPrimary.copy(alpha = 0.1f)).padding(horizontal = 5.dp, vertical = 1.dp))
+            Text("Game History", style = Type.heading, color = palette.textPrimary)
+            if (standing != null) Text("%,d".format(standing.games), style = Type.label, color = palette.textSecondary,
+                modifier = Modifier.padding(start = 5.dp).clip(Corners.medium).background(palette.textPrimary.copy(alpha = 0.1f)).padding(horizontal = 5.dp, vertical = 1.dp))
             Spacer(Modifier.weight(1f))
-            Text("Accuracy", style = Type.body.copy(fontSize = 14.sp), color = palette.textSecondary)
+            Text("Accuracy", style = Type.body, color = palette.textSecondary)
         }
         SyncState(sync)
     }
@@ -160,7 +157,7 @@ fun Profile(library: Library, account: String, settings: Settings, standing: Sta
 
 private val DATE = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH)
 
-/** What Chess.com rates, as it draws it there. */
+/** What is rated. */
 private val RATED = mapOf("rapid" to (R.drawable.stat_rapid to "Rapid"), "blitz" to (R.drawable.stat_blitz to "Blitz"), "bullet" to (R.drawable.stat_bullet to "Bullet"),
     "daily" to (R.drawable.stat_daily to "Daily"), "puzzles" to (R.drawable.stat_puzzles to "Puzzles"))
 
@@ -201,13 +198,13 @@ private val ROLES = mapOf(
     "twitch_streamer" to STREAMER, "youtube_streamer" to STREAMER,
 )
 
-/** What a player is on Chess.com; it says so when it is tapped. One that is not known here is left out. */
+/** What a player is on their platform; it says so when it is tapped. One that is not known here is left out. */
 @Composable
 private fun Role(badge: Badge) {
     val look = ROLES[badge.id] ?: return
     val (tile, icon) = if (palette.light) look.light else look.dark
     Tip(listOfNotNull(badge.name, badge.more).joinToString("\n")) { show ->
-        Box(Modifier.size(24.dp).clip(RoundedCornerShape(5.dp)).background(tile).clickable(onClickLabel = badge.name, onClick = show), Alignment.Center) {
+        Box(Modifier.size(24.dp).clip(Corners.small).background(tile).clickable(onClickLabel = badge.name, onClick = show), Alignment.Center) {
             Icon(painterResource(look.icon), badge.name, Modifier.size(look.size), tint = icon)
         }
     }
@@ -250,7 +247,7 @@ private fun Cards(about: About) {
             Card(name.replaceFirstChar(Char::uppercase), "Puzzles, level $level", if (palette.light) look.light else look.dark) {
                 Image(painterResource(look.icon), null, Modifier.size(28.7.dp))
                 // Part of the picture, so as large as that whatever the size of text.
-                val style = Type.smallButton.copy(fontSize = with(LocalDensity.current) { 13.5.dp.toSp() }, fontWeight = FontWeight.ExtraBold)
+                val style = Type.heading.copy(fontSize = with(LocalDensity.current) { 13.5.dp.toSp() }, fontWeight = FontWeight.ExtraBold)
                 val outline = with(LocalDensity.current) { 4.dp.toPx() }
                 Box(Modifier.padding(bottom = 1.7.dp).clearAndSetSemantics {}) {
                     Text("$level", style = style.copy(drawStyle = Stroke(outline, join = StrokeJoin.Round)), color = look.outline)
@@ -264,13 +261,13 @@ private fun Cards(about: About) {
 
 @Composable
 private fun RowScope.Card(name: String, what: String, color: Color, picture: @Composable BoxScope.() -> Unit) = Column(Modifier.weight(1f).heightIn(min = 78.7.dp)
-    .clip(RoundedCornerShape(5.dp)).background(color.copy(alpha = 0.2f)).padding(top = 12.dp).semantics(mergeDescendants = true) { contentDescription = what }, horizontalAlignment = Alignment.CenterHorizontally) {
+    .clip(Corners.large).background(color.copy(alpha = 0.2f)).padding(top = 12.dp).semantics(mergeDescendants = true) { contentDescription = what }, horizontalAlignment = Alignment.CenterHorizontally) {
     Box(Modifier.size(32.dp), Alignment.Center, content = picture)
-    Box(Modifier.padding(vertical = 5.dp).heightIn(min = 21.dp), Alignment.Center) { Text(name, style = HEADING, color = palette.textPrimary, maxLines = 1) }
+    Box(Modifier.padding(vertical = 5.dp).heightIn(min = 21.dp), Alignment.Center) { Text(name, style = Type.heading, color = palette.textPrimary, maxLines = 1) }
 }
 
 @Composable
 private fun RowScope.Fact(value: String?, name: String) = Column(Modifier.weight(1f)) {
-    Text(value ?: "–", style = VALUE, color = palette.textPrimary, maxLines = 1)
-    Text(name, style = Type.strong.copy(fontSize = 12.sp), color = palette.textMuted, modifier = Modifier.padding(top = 4.dp))
+    Text(value ?: "–", style = Type.heading, color = palette.textPrimary, maxLines = 1)
+    Text(name, style = Type.label, color = palette.textMuted, modifier = Modifier.padding(top = 4.dp))
 }

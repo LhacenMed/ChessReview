@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
@@ -29,9 +31,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.lhacenmed.chessreview.R
+import com.lhacenmed.chessreview.ui.design.Type
 import com.lhacenmed.chessreview.update.github.ReleaseApk
-import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 
 /**
  * Which of a release's [apks] to update with - the [selected] one, and the rest a tap away: each with its
@@ -75,7 +76,7 @@ internal fun ApkVariantPicker(
                             } else {
                                 stringResource(R.string.update_variant_unsupported)
                             },
-                            style = MaterialTheme.typography.labelMedium,
+                            style = Type.caption,
                         )
                     },
                     enabled = variant.isSupported,
@@ -98,7 +99,7 @@ private fun RecommendedBadge() {
     ) {
         Text(
             text = stringResource(R.string.update_variant_recommended),
-            style = MaterialTheme.typography.labelSmall,
+            style = Type.caption,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
         )
     }

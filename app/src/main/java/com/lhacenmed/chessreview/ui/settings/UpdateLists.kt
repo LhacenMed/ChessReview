@@ -30,12 +30,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lhacenmed.chessreview.R
 import com.lhacenmed.chessreview.app
-import com.lhacenmed.chessreview.update.github.Commit
-import com.lhacenmed.chessreview.update.github.Commits
-import com.lhacenmed.chessreview.update.github.Release
-import com.lhacenmed.chessreview.update.github.Releases
-import com.lhacenmed.chessreview.update.support.NetworkMonitor
-import com.lhacenmed.chessreview.update.ui.ReleaseNotes
 import com.lhacenmed.chessreview.ui.design.Divider
 import com.lhacenmed.chessreview.ui.design.Green
 import com.lhacenmed.chessreview.ui.design.Screen
@@ -43,6 +37,12 @@ import com.lhacenmed.chessreview.ui.design.TopBar
 import com.lhacenmed.chessreview.ui.design.Type
 import com.lhacenmed.chessreview.ui.design.palette
 import com.lhacenmed.chessreview.ui.player.Avatar
+import com.lhacenmed.chessreview.update.github.Commit
+import com.lhacenmed.chessreview.update.github.Commits
+import com.lhacenmed.chessreview.update.github.Release
+import com.lhacenmed.chessreview.update.github.Releases
+import com.lhacenmed.chessreview.update.support.NetworkMonitor
+import com.lhacenmed.chessreview.update.ui.ReleaseNotes
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -108,7 +108,7 @@ private fun <T> ListPage(title: String, back: () -> Unit, list: RemoteList<T>, r
     val load by list.load.collectAsStateWithLifecycle()
     LazyColumn(
         Modifier.weight(1f).align(Alignment.CenterHorizontally).widthIn(max = 600.dp).fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
     ) {
         when (val current = load) {
             is Load.Loaded -> rows(current.items)
@@ -123,11 +123,11 @@ private fun LoadStatus(load: Load<*>, retry: () -> Unit) {
     val modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp, horizontal = 4.dp)
     when (load) {
         Load.Loading -> Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.load_loading), style = Type.body, color = palette.textPrimary, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.load_loading), style = Type.strong, color = palette.textPrimary, modifier = Modifier.weight(1f))
             CircularProgressIndicator(Modifier.size(22.dp), color = Green, strokeWidth = 2.5.dp)
         }
         Load.Empty, Load.Failed -> Column(Modifier.clickable(role = Role.Button, onClick = retry).then(modifier)) {
-            Text(stringResource(if (load == Load.Empty) R.string.load_empty else R.string.load_failed), style = Type.body, color = palette.textPrimary)
+            Text(stringResource(if (load == Load.Empty) R.string.load_empty else R.string.load_failed), style = Type.strong, color = palette.textPrimary)
             Text(stringResource(R.string.load_retry), style = Type.caption, color = palette.textMuted)
         }
         is Load.Loaded -> Unit
@@ -208,7 +208,7 @@ private fun CommitRow(commit: Commit) {
     ) {
         Avatar(commit.authorAvatarUrl, 36.dp, corners = 18.dp)
         Column(Modifier.weight(1f)) {
-            Text(commit.message, style = Type.body, color = palette.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(commit.message, style = Type.strong, color = palette.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(commit.byline(), style = Type.caption, color = palette.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

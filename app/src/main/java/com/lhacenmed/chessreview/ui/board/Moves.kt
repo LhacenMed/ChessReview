@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.lhacenmed.chessreview.chess.Explored
 import com.lhacenmed.chessreview.chess.moveNumber
 import com.lhacenmed.chessreview.review.MoveClass
+import com.lhacenmed.chessreview.ui.design.Corners
 import com.lhacenmed.chessreview.ui.design.Figures
 import com.lhacenmed.chessreview.ui.design.Type
 import com.lhacenmed.chessreview.ui.design.color
@@ -80,7 +80,7 @@ fun MoveLabel(position: Explored, byWhite: Boolean, verdict: MoveClass?, shown: 
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (of != null) Badge(of, 21.dp, Modifier.padding(start = 2.dp))
         Text(figured(position.san ?: "…", byWhite), style = Type.strong, color = of?.look?.color ?: palette.textPrimary, maxLines = 1,
-            modifier = Modifier.padding(horizontal = 2.dp).clip(RoundedCornerShape(4.dp)).background(if (shown) palette.selected else Color.Transparent)
+            modifier = Modifier.padding(horizontal = 2.dp).clip(Corners.small).background(if (shown) palette.selected else Color.Transparent)
                 .clickable(onClick = onClick).drawWithContent {
                     drawContent()
                     if (shown) drawRect(mark, Offset(0f, size.height - 2.dp.toPx()), Size(size.width, 2.dp.toPx()))

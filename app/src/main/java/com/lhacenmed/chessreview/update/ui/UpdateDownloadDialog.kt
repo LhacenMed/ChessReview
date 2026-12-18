@@ -2,7 +2,6 @@
 
 package com.lhacenmed.chessreview.update.ui
 
-import com.lhacenmed.chessreview.update.support.animateProgressAsState
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,24 +22,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.lhacenmed.chessreview.update.support.isNetworkOnline
 import com.lhacenmed.chessreview.R
+import com.lhacenmed.chessreview.ui.design.Green
+import com.lhacenmed.chessreview.ui.design.Popup
+import com.lhacenmed.chessreview.ui.design.Type
+import com.lhacenmed.chessreview.ui.design.palette
+import com.lhacenmed.chessreview.update.StagedApk
 import com.lhacenmed.chessreview.update.UpdateInstaller
 import com.lhacenmed.chessreview.update.UpdateRegistry
 import com.lhacenmed.chessreview.update.UpdateService
 import com.lhacenmed.chessreview.update.UpdateState
-import com.lhacenmed.chessreview.update.installedBuild
-import com.lhacenmed.chessreview.update.StagedApk
 import com.lhacenmed.chessreview.update.github.Release
 import com.lhacenmed.chessreview.update.github.ReleaseApk
+import com.lhacenmed.chessreview.update.installedBuild
 import com.lhacenmed.chessreview.update.sizeText
 import com.lhacenmed.chessreview.update.speedText
-import com.lhacenmed.chessreview.ui.design.Green
-import com.lhacenmed.chessreview.ui.design.Type
-import com.lhacenmed.chessreview.ui.design.palette
+import com.lhacenmed.chessreview.update.support.animateProgressAsState
+import com.lhacenmed.chessreview.update.support.isNetworkOnline
 import kotlin.math.roundToInt
 
 /**
@@ -111,12 +111,7 @@ fun UpdateDownloadDialog(release: Release, onClose: () -> Unit) {
             val downloading = current as? UpdateState.Downloading
             val progress = downloading?.progress
             val animatedProgress by animateProgressAsState(progress ?: 0f)
-            UpdateDialog(
-                onDismissRequest = {},
-                title = title,
-                icon = R.drawable.ic_update,
-                buttons = { DialogButton(label = cancelLabel, onClick = { UpdateService.cancel(context) }) },
-            ) {
+            Popup(title, close = null, cancel = cancelLabel to { UpdateService.cancel(context) }) {
                 // The same shape from connecting to done, so nothing moves as the numbers arrive.
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -132,7 +127,6 @@ fun UpdateDownloadDialog(release: Release, onClose: () -> Unit) {
                                     (animatedProgress * 100f).roundToInt().coerceIn(0, 100),
                                 ),
                                 style = Type.strong,
-                                fontWeight = FontWeight.SemiBold,
                                 color = palette.textPrimary,
                             )
                         } else {
@@ -157,25 +151,14 @@ fun UpdateDownloadDialog(release: Release, onClose: () -> Unit) {
 
         is UpdateState.Downloaded -> {
             val installLabel = stringResource(R.string.update_action)
-            UpdateDialog(
-                onDismissRequest = onClose,
-                title = title,
-                icon = R.drawable.ic_update,
-                buttons = { DialogButton(label = installLabel, onClick = { install(context, current) }) },
-                dismissButton = { DialogButton(label = cancelLabel, onClick = onClose) },
-            ) {
+            Popup(title, onClose, installLabel to { install(context, current) }) {
                 Text(stringResource(R.string.update_downloaded), style = Type.body, color = palette.textSecondary)
             }
         }
 
         is UpdateState.Error -> {
             val okLabel = stringResource(android.R.string.ok)
-            UpdateDialog(
-                onDismissRequest = onClose,
-                icon = R.drawable.ic_error,
-                title = stringResource(R.string.update_failed_title),
-                buttons = { DialogButton(label = okLabel, onClick = onClose) },
-            ) {
+            Popup(stringResource(R.string.update_failed_title), onClose, okLabel to onClose, cancel = null) {
                 Text(current.message, style = Type.body, color = palette.textSecondary)
             }
         }

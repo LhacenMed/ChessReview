@@ -52,7 +52,7 @@ class Reviews(private val library: Library, private val store: Store, private va
                 val parsed = parsePgn(pgn)
                 val made = library.review(url, store.settings.value.depth)?.takeIf { it.second.size == parsed.positions.size }
                 _open.value = OpenGame(url, game, parsed, pgn, library.ratingChange(game, true, ask = false) to library.ratingChange(game, false, ask = false), made?.let { report(parsed.positions, it.second, game.result) }, depth = made?.first)
-                // Not part of this work, which a review cancels: it may have to be asked from Chess.com.
+                // Not part of this work, which a review cancels: it may have to be asked for.
                 scope.launch {
                     val changes = library.ratingChange(game, true) to library.ratingChange(game, false)
                     _open.update { if (it?.url == url) it.copy(ratingChanges = changes) else it }

@@ -331,7 +331,7 @@ fun ChessBoard(
     }
 }
 
-/** The pieces a pawn can become, the queen on the square it gets to and the others on from there, as on Chess.com. */
+/** The pieces a pawn can become, the queen on the square it gets to and the others on from there. */
 @Composable
 private fun Promotions(moves: List<String>, flipped: Boolean, look: BoardLook, side: Dp, choose: (String) -> Unit) {
     val shown = remember { arrayOf(moves) } // they stay while it closes

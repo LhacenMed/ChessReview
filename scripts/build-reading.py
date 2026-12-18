@@ -3,10 +3,10 @@
 
     ./scripts/build-reading.py [folder to keep the downloads in] [folder with further sets, as <set>/wk.png ...] [fonts ...]
 
-Every piece set Chess.com has, its events' too, each piece SIDE pixels wide; every board, with
+Every piece set SERVICE has, those of events too, each piece SIDE pixels wide; every board, with
 the colour of each of its squares and of its highlight; and the shapes of the digits and letters along a board. The layout is read by
-capture/reading/Knowledge.kt, which also takes in what Chess.com adds later. What the file has and Chess.com no longer
-offers stays in it: players who chose that still see it. Needs Pillow and numpy for Python, and curl.
+capture/reading/Knowledge.kt, and the app takes in what is added later. What the file has and is no longer
+offered stays in it: players who chose that still see it. Needs Pillow and numpy for Python, and curl.
 """
 import gzip, hashlib, json, re, struct, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -22,7 +22,7 @@ SIDE = 32  # as in Knowledge.kt
 GLYPH = 16
 GRAIN = 16
 MIDDLE = slice(52, 156)  # of the 208 pixels near the border of a square, by brightness
-BEHIND = (48, 46, 43)  # Chess.com's background, which shows through some boards
+BEHIND = (48, 46, 43)  # the background there, which shows through some boards
 NOT_CHESS = re.compile(r"^Checkers( -|\s\d)|^Blindfold$|^Green [46]x")  # other games, pieces that are not drawn
 PIECES = [c + p for c in ("white", "black") for p in ("King", "Queen", "Rook", "Bishop", "Knight", "Pawn")]
 

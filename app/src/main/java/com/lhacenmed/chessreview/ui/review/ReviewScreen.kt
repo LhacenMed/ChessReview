@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -65,7 +64,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.lhacenmed.chessreview.R
 import com.lhacenmed.chessreview.chess.Explored
 import com.lhacenmed.chessreview.games.Game
@@ -93,6 +91,7 @@ import com.lhacenmed.chessreview.ui.coach.CoachBubble
 import com.lhacenmed.chessreview.ui.coach.MARK
 import com.lhacenmed.chessreview.ui.design.Backdrop
 import com.lhacenmed.chessreview.ui.design.BlackSide
+import com.lhacenmed.chessreview.ui.design.Corners
 import com.lhacenmed.chessreview.ui.design.Divider
 import com.lhacenmed.chessreview.ui.design.Green
 import com.lhacenmed.chessreview.ui.design.IconAction
@@ -136,6 +135,10 @@ fun ReviewScreen(open: OpenGame, index: Int, goTo: (Int) -> Unit, settings: Sett
     if (game == null || parsed == null) return Loading(open.error, actions.back)
     var moves by rememberSaveable(open.url) { mutableStateOf(false) } // they show, not the report
     val report = open.report
+    // Black is at the bottom in a game of theirs, or one that is reviewed for them; unless the board was turned since.
+    val side = settings.reviewedSide(game)
+    var turned by rememberSaveable(open.url) { mutableStateOf<String?>(null) } // the side it was turned for
+    val flipped = ((game.sideOf(settings.account) ?: side) == false) != (turned == "$side")
     val heading = remember(open.url) { mutableStateOf<Int?>(null) } // the position the moves are being played on to
     LaunchedEffect(open.url, settings.depth) { actions.review(false) } // again when the strength was changed
     DisposableEffect(Unit) { onDispose { actions.release() } }
@@ -181,15 +184,15 @@ fun ReviewScreen(open: OpenGame, index: Int, goTo: (Int) -> Unit, settings: Sett
                     LaunchedEffect(Unit) { drawn.animateTo(1f, spring(Spring.DampingRatioNoBouncy, GRAPH)) }
                     val push = if (remember { fresh }) Modifier.animateEnterExit(slideInHorizontally(motion.defaultSpatialSpec()) { it }, ExitTransition.None) else Modifier
                     LaunchedEffect(Unit) { fresh = false }
-                    Summary(open, report, index, settings, library, actions, push, { drawn.value }, { heading.value = null; goTo(it); moves = true }) { goTo(it - 1); heading.value = it; moves = true }
+                    Summary(open, report, index, flipped, settings, library, actions, push, { drawn.value }, { heading.value = null; goTo(it); moves = true }) { goTo(it - 1); heading.value = it; moves = true }
                 }
-                else -> ReviewBoard(open, report, settings, sounds, actions, index.coerceIn(0, report.positions.lastIndex), heading) { if (it == null) moves = false else goTo(it) }
+                else -> ReviewBoard(open, report, side, flipped, { turned = if (turned == "$side") null else "$side" }, settings, sounds, actions, index.coerceIn(0, report.positions.lastIndex), heading) { if (it == null) moves = false else goTo(it) }
             }
         }
     }
 }
 
-// As measured on Chess.com's app, in milliseconds.
+// In milliseconds.
 private const val STEP = 45L // from one move to the next while the board is behind the engine
 private const val CATCH_UP = 600L // at most, once the engine is done
 private const val LANDING = 300L // for the last piece to get there
@@ -222,7 +225,7 @@ private fun Analysing(open: OpenGame, positions: List<Explored>, at: Int, done: 
         TopBar("Game Review", ::leave) { IconAction(R.drawable.ic_settings, "Review settings", onClick = actions.openSettings) }
         Column(Modifier.fillMaxSize().padding(horizontal = 12.dp), Arrangement.Center, Alignment.CenterHorizontally) {
             CoachBubble(open.error, Modifier.widthIn(max = 560.dp))
-            PrimaryButton("Try again", Modifier.padding(8.dp, 24.dp).widthIn(max = 560.dp).fillMaxWidth(), onClick = { actions.review(true) })
+            PrimaryButton("Try Again", Modifier.padding(8.dp, 24.dp).widthIn(max = 560.dp).fillMaxWidth(), onClick = { actions.review(true) })
         }
     }
     val position = positions[at]
@@ -254,15 +257,15 @@ private fun Progress(done: Float, cancel: () -> Unit) {
     val shown by animateFloatAsState(minOf(done, 0.99f), spring(Spring.DampingRatioNoBouncy, 160f, 0.0005f), label = "progress")
     val percent = (shown * 100).roundToInt()
     val tint = if (palette.light) Color.Black else Color.White
-    val shape = RoundedCornerShape(10.dp)
+    val shape = Corners.large
     Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 2.5.dp, bottom = 16.dp).fillMaxWidth().clip(shape).background(tint.copy(alpha = 0.075f))
         .drawBehind { drawRect(tint.copy(alpha = 0.1f), size = Size(size.width, 1.dp.toPx())) }.padding(horizontal = 16.dp)) {
         Box(Modifier.fillMaxWidth().height(37.dp)) {
-            Text("$percent%", style = Type.strong.copy(fontSize = 16.sp), color = palette.textPrimary, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.4.dp))
+            Text("$percent%", style = Type.strong, color = palette.textPrimary, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.4.dp))
             Text("Cancel", style = Type.strong, color = palette.textSecondary, modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 3.dp)
-                .clip(RoundedCornerShape(5.dp)).clickable(role = Role.Button, onClick = cancel).padding(horizontal = 6.dp, vertical = 2.dp))
+                .clip(Corners.small).clickable(role = Role.Button, onClick = cancel).padding(horizontal = 6.dp, vertical = 2.dp))
         }
-        Box(Modifier.fillMaxWidth().height(24.dp).clip(RoundedCornerShape(5.dp)).background(tint.copy(alpha = 0.1f))
+        Box(Modifier.fillMaxWidth().height(24.dp).clip(Corners.small).background(tint.copy(alpha = 0.1f))
             .semantics { progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1f) }) {
             Box(Modifier.fillMaxWidth(shown).fillMaxHeight().background(if (palette.light) Green else Color.White))
         }
@@ -271,13 +274,13 @@ private fun Progress(done: Float, cancel: () -> Unit) {
 }
 
 @Composable
-private fun Summary(open: OpenGame, report: GameReport, index: Int, settings: Settings, library: Library, actions: ReviewActions,
+private fun Summary(open: OpenGame, report: GameReport, index: Int, flipped: Boolean, settings: Settings, library: Library, actions: ReviewActions,
                     body: Modifier, drawn: () -> Float, goTo: (Int) -> Unit, playTo: (Int) -> Unit) = Screen {
     val game = open.game!!
     val context = LocalContext.current
     var all by rememberSaveable { mutableStateOf(true) }
     TopBar("Game Review", actions.back) {
-        IconAction(R.drawable.ic_analysis, "Analysis board") { actions.analyse(0, !(game.isWhite(settings.account ?: game.white)), emptyList()) }
+        IconAction(R.drawable.ic_analysis, "Analysis board") { actions.analyse(0, flipped, emptyList()) }
         IconAction(R.drawable.ic_settings, "Review settings", onClick = actions.openSettings)
     }
     Column(body.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -296,7 +299,7 @@ private fun Summary(open: OpenGame, report: GameReport, index: Int, settings: Se
                     val count = counts[if (white) 0 else 1]
                     val first = report.moves.indexOfFirst { it.verdict == verdict && it.played.white == white }
                     Text("$count", style = Type.score, color = verdict.look.color, textAlign = TextAlign.Center,
-                        modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(first >= 0, "Show the first", Role.Button) { playTo(first + 1) }
+                        modifier = Modifier.clip(Corners.medium).clickable(first >= 0, "Show the first", Role.Button) { playTo(first + 1) }
                             .widthIn(min = 72.dp).padding(vertical = 7.dp))
                 }
                 Sides({ Count(true) }, { Count(false) }, verdict.title) { Badge(verdict, 26.dp) }
@@ -312,12 +315,12 @@ private fun Summary(open: OpenGame, report: GameReport, index: Int, settings: Se
             report.opening?.let { Text(it, style = Type.caption, color = palette.textMuted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) }
             Text("Reviewed at strength ${strength(open.depth ?: settings.depth)}", style = Type.caption, color = palette.textMuted, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-            if (open.depth != settings.depth) SecondaryButton("Review at ${strength(settings.depth)}", Modifier.padding(top = 12.dp).fillMaxWidth(), R.drawable.ic_retry) { actions.review(true) }
-            Row(Modifier.padding(top = 16.dp), Arrangement.spacedBy(16.dp)) {
-                SecondaryButton("Share", Modifier.weight(1f), R.drawable.ic_share) {
+            if (open.depth != settings.depth) SecondaryButton("Review at ${strength(settings.depth)}", Modifier.padding(top = 12.dp).fillMaxWidth()) { actions.review(true) }
+            Row(Modifier.padding(top = 16.dp), Arrangement.spacedBy(12.dp)) {
+                SecondaryButton("Share", Modifier.weight(1f)) {
                     share(context, "${game.white} (${"%.1f".format(report.white.accuracy)}) vs ${game.black} (${"%.1f".format(report.black.accuracy)})${if (game.imported) "" else ": ${game.url}"}")
                 }
-                SecondaryButton("All Games", Modifier.weight(1f), R.drawable.ic_games, onClick = actions.allGames)
+                SecondaryButton("All Games", Modifier.weight(1f), onClick = actions.allGames)
             }
         }
     }
@@ -349,14 +352,14 @@ private fun Name(library: Library, game: Game, name: String) {
 @Composable
 private fun Portrait(library: Library, game: Game, name: String, frame: Color) {
     val player = rememberPlayer(library, name, game)
-    Box(Modifier.clip(RoundedCornerShape(10.dp)).background(frame).padding(4.dp)) { Avatar(player?.avatar, 72.dp) }
+    Box(Modifier.clip(Corners.large).background(frame).padding(4.dp)) { Avatar(player?.avatar, 72.dp) }
 }
 
 @Composable
 private fun Figure(text: String, white: Boolean) {
     Text(text, style = Type.score, color = if (white) Ink else Color.White, textAlign = TextAlign.Center, maxLines = 1,
-        modifier = Modifier.width(90.dp).clip(RoundedCornerShape(5.dp)).background(if (white) WhiteSide else BlackSide)
-            .then(if (white && palette.light) Modifier.border(1.dp, palette.hairline, RoundedCornerShape(5.dp)) else Modifier).padding(vertical = 12.dp))
+        modifier = Modifier.width(90.dp).clip(Corners.small).background(if (white) WhiteSide else BlackSide)
+            .then(if (white && palette.light) Modifier.border(1.dp, palette.hairline, Corners.small) else Modifier).padding(vertical = 12.dp))
 }
 
 @Composable
@@ -373,7 +376,7 @@ private fun height(eval: Eval): Float =
 fun EvalGraph(report: GameReport, modifier: Modifier = Modifier, drawn: () -> Float = { 1f }, goTo: (Int) -> Unit) {
     val heights = remember(report) { report.evals.map { height(it.eval) } }
     val lastBook = remember(report) { report.moves.indexOfLast { it.verdict == MoveClass.BOOK } }
-    Canvas(modifier.fillMaxWidth().height(74.dp).clip(RoundedCornerShape(6.dp)).background(BlackSide)
+    Canvas(modifier.fillMaxWidth().height(74.dp).clip(Corners.medium).background(BlackSide)
         .semantics { contentDescription = "Evaluation graph. ${report.summary}" }
         .pointerInput(report) { detectTapGestures { goTo((it.x / size.width * heights.lastIndex + 0.5f).toInt().coerceIn(0, heights.lastIndex)) } }) {
         val step = size.width / maxOf(1, heights.lastIndex)

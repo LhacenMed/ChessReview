@@ -9,7 +9,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** An analysis board put aside. id: when it was first saved. url: the Chess.com game it is of. */
+/** An analysis board put aside. id: when it was first saved. url: the chess platform game it is of. */
 class SavedAnalysis(val id: Long, val title: String, val url: String?, val tree: Tree, val at: Int)
 
 /** The analyses the user saved, a file each in `folder`. */

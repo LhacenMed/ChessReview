@@ -41,7 +41,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.lhacenmed.chessreview.R
 import com.lhacenmed.chessreview.chess.START_FEN
 import com.lhacenmed.chessreview.chess.parsePlacement
@@ -62,9 +61,8 @@ import com.lhacenmed.chessreview.ui.design.Ink
 import com.lhacenmed.chessreview.ui.design.Menu
 import com.lhacenmed.chessreview.ui.design.Screen
 import com.lhacenmed.chessreview.ui.design.TopBar
+import com.lhacenmed.chessreview.ui.design.Type
 import com.lhacenmed.chessreview.ui.design.palette
-import com.lhacenmed.chessreview.ui.home.ImportDialog
-import com.lhacenmed.chessreview.ui.home.importProblem
 
 // Not letters: B, N, P, ... are pieces in a FEN.
 private const val WHITE_TURN = '+' // white to move
@@ -91,7 +89,7 @@ internal fun paletteItemAt(at: Offset, side: Float, wide: Boolean): Char? {
  * Setting up a position by hand: the board starts as `fen`, and pieces are dragged onto it from the two rows under
  * it (beside it in a window wider than tall), as many as wanted, or placed by picking one and tapping squares. A piece dragged off the board is taken off.
  * The last place says whose turn it is, white's line for white.
- * A pasted FEN is put on the board; a PGN is a whole game, for `importGame` to open.
+ * A pasted FEN is put on the board; a PGN is a whole game, for `importGame` to open; it throws IllegalArgumentException if that cannot be read.
  * `done` gets the board by square (a1 = 0) and the side to move, and answers why it is not legal, or null.
  */
 @Composable
@@ -121,7 +119,7 @@ fun SetupScreen(fen: String, flippedAtFirst: Boolean, settings: Settings, done: 
             }
         }, ::change, modifier)
     @Composable
-    fun Problem() = Text(error ?: "", fontSize = 13.sp, color = Danger, textAlign = TextAlign.Center, minLines = 2, maxLines = 2,
+    fun Problem() = Text(error ?: "", style = Type.caption, color = Danger, textAlign = TextAlign.Center, minLines = 2, maxLines = 2,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) // as high with or without one, for the board to stay put
     @Composable
     fun Bar() = ControlBar(Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp)) {
@@ -153,13 +151,13 @@ fun SetupScreen(fen: String, flippedAtFirst: Boolean, settings: Settings, done: 
     if (options) Menu({ options = false }, listOf(
         "Reset Board" to { board = START_FEN.substringBefore(' '); toMove = 'w'; error = null },
         "Clear Board" to { change { it.fill(null) } },
-        "Import FEN or PGN" to { importing = true },
+        "Paste PGN or FEN" to { importing = true },
     ))
     if (importing) {
-        ImportDialog("Import FEN or PGN", { importing = false }) { text ->
+        PasteDialog({ importing = false }) { text ->
             val fields = text.trim().split(Regex("\\s+"))
             val fen = runCatching { placement(parsePlacement(fields[0])) }.getOrNull()
-            if (fen == null) importProblem { importGame(text) }
+            if (fen == null) { importGame(text); null }
             else {
                 board = fen
                 fields.getOrNull(1)?.takeIf { it == "w" || it == "b" }?.let { toMove = it.first() }

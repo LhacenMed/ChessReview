@@ -12,13 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
@@ -34,23 +28,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lhacenmed.chessreview.R
+import com.lhacenmed.chessreview.games.Game
 import com.lhacenmed.chessreview.games.Library
 import com.lhacenmed.chessreview.settings.STRENGTHS
 import com.lhacenmed.chessreview.settings.Settings
 import com.lhacenmed.chessreview.sound.Sounds
 import com.lhacenmed.chessreview.ui.analysis.EngineDownload
 import com.lhacenmed.chessreview.ui.coach.Coaches
+import com.lhacenmed.chessreview.ui.design.Chip
 import com.lhacenmed.chessreview.ui.design.Danger
-import com.lhacenmed.chessreview.ui.design.Divider
+import com.lhacenmed.chessreview.ui.design.Entry
 import com.lhacenmed.chessreview.ui.design.Green
 import com.lhacenmed.chessreview.ui.design.Hint
+import com.lhacenmed.chessreview.ui.design.Page
+import com.lhacenmed.chessreview.ui.design.Popup
 import com.lhacenmed.chessreview.ui.design.Screen
 import com.lhacenmed.chessreview.ui.design.Section
 import com.lhacenmed.chessreview.ui.design.TopBar
@@ -82,28 +79,22 @@ fun ColumnScope.SettingsHome(settings: Settings, library: Library, profile: () -
     var unlinking by remember { mutableStateOf(false) }
     Page {
         EngineDownload(Modifier.padding(top = 12.dp))
-        Section("Account") { Account(settings.account, library, profile) { unlinking = true } }
+        Section("Account") { Account(settings, library, profile) { unlinking = true } }
         Section("Settings") {
-            SettingsPage.entries.forEachIndexed { i, page ->
-                if (i > 0) Divider(Modifier.padding(start = 54.dp))
-                Entry(page.icon, page.title, page.about, Modifier.clickable(role = Role.Button) { open(page) }) {
-                    Icon(painterResource(R.drawable.ic_next), null, Modifier.size(18.dp), tint = palette.textMuted)
-                }
-            }
+            SettingsPage.entries.forEachIndexed { i, page -> Entry(page.icon, page.title, page.about, first = i == 0) { open(page) } }
         }
-        Text("Positions are searched by Stockfish, on this phone. Chess Review is not affiliated with Chess.com.",
+        Text("Positions are searched by Stockfish, on this phone.",
             style = Type.caption, color = palette.textMuted, modifier = Modifier.padding(horizontal = 4.dp, vertical = 20.dp))
     }
-    if (unlinking) AlertDialog({ unlinking = false }, containerColor = palette.bar,
-        title = { Text("Unlink ${settings.account}?", style = Type.title) },
-        text = { Text("Their games and the reviews you made are removed from this phone. Nothing changes on Chess.com.", style = Type.body) },
-        confirmButton = { TextButton({ unlinking = false; scope.launch { library.unlink() } }, colors = ButtonDefaults.textButtonColors(contentColor = Danger)) { Text("Unlink") } },
-        dismissButton = { TextButton({ unlinking = false }) { Text("Cancel") } })
+    if (unlinking) Popup("Unlink ${settings.account}?", { unlinking = false }, "Unlink" to { unlinking = false; scope.launch { library.unlink() } }, danger = true) {
+        Text("Their games and the reviews you made are removed from this phone. Nothing changes on ${settings.platform.name}.", style = Type.body, color = palette.textSecondary)
+    }
 }
 
 /** Who is linked, as their profile has them; a tap goes there. Without one, a place for them. */
 @Composable
-private fun Account(account: String?, library: Library, profile: () -> Unit, unlink: () -> Unit) {
+private fun Account(settings: Settings, library: Library, profile: () -> Unit, unlink: () -> Unit) {
+    val account = settings.account
     val player = account?.let { rememberPlayer(library, it) }
     Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = profile).padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Avatar(player?.avatar, 48.dp)
@@ -111,49 +102,44 @@ private fun Account(account: String?, library: Library, profile: () -> Unit, unl
             Row(verticalAlignment = Alignment.CenterVertically) {
                 MemberBadge(player, Modifier.padding(end = 4.dp))
                 player?.title?.let { TitleBadge(it) }
-                Text(if (account == null) "Link your account" else player?.username ?: account, style = Type.smallButton, color = palette.textPrimary, maxLines = 1,
+                Text(if (account == null) "Link your account" else player?.username ?: account, style = Type.strong, color = palette.textPrimary, maxLines = 1,
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 player?.country?.let { Hint(countryName(it)) { Flag(it) } }
                 Flair(player)
             }
-            Text(if (account == null) "Your Chess.com games, profile and theme" else player?.name ?: "Linked Chess.com player", style = Type.caption, color = palette.textMuted)
+            Text(if (account == null) "Your games, profile and theme" else player?.name ?: "Linked ${settings.platform.name} player", style = Type.caption, color = palette.textMuted)
         }
         if (account != null) TextButton(unlink, colors = ButtonDefaults.textButtonColors(contentColor = Danger)) { Text("Unlink") }
         else Icon(painterResource(R.drawable.ic_next), null, Modifier.padding(end = 8.dp).size(18.dp), tint = palette.textMuted)
     }
 }
 
+/** game: the one under review, if it was opened from there. */
 @Composable
-fun SettingsScreen(page: SettingsPage, settings: Settings, change: Change, sounds: Sounds, followLook: (Boolean) -> Unit, back: () -> Unit,
+fun SettingsScreen(page: SettingsPage, game: Game?, settings: Settings, change: Change, sounds: Sounds, followLook: (Boolean) -> Unit, back: () -> Unit,
                    openChangelog: () -> Unit = {}, openCommits: () -> Unit = {}) = Screen(underBottom = page == SettingsPage.THEME) {
     TopBar(page.title, back)
     when (page) {
         SettingsPage.THEME -> ThemeSettings(settings, change, sounds, followLook)
-        SettingsPage.REVIEW -> Page { ReviewSettings(settings, change) }
+        SettingsPage.REVIEW -> Page { ReviewSettings(game, settings, change) }
         SettingsPage.ENGINE -> Page { EngineSettings(settings, change) }
         SettingsPage.UPDATES -> Page { UpdatesSettings(openChangelog, openCommits) }
     }
 }
 
 @Composable
-private fun ColumnScope.Page(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.weight(1f).align(Alignment.CenterHorizontally).verticalScroll(rememberScrollState()).widthIn(max = 600.dp).fillMaxWidth()
-        .padding(horizontal = 16.dp).padding(bottom = 24.dp), content = content)
-}
-
-@Composable
-private fun ReviewSettings(settings: Settings, change: Change) {
+private fun ReviewSettings(game: Game?, settings: Settings, change: Change) {
     Section("Analysis") {
         Choice("Strength", STRENGTHS, settings.depth,
             "Deeper finds more and takes longer. The open game is reviewed again; each strength is kept") { value -> change { it.copy(depth = value) } }
     }
-    Section("Arrows") {
-        Toggle("Best move", settings.bestArrows) { on -> change { it.copy(bestArrows = on) } }
-        Toggle("Coach", settings.coachArrows, "Threats, targets and the opponent’s answer") { on -> change { it.copy(coachArrows = on) } }
-    }
     Section("Moves") {
-        Choice("Key moves of", listOf("both" to "Both", "me" to "Myself", "opponent" to "Opponent"), settings.keyMoves,
-            "Whose moves Next stops at") { value -> change { it.copy(keyMoves = value) } }
+        if (game == null || game.sideOf(settings.account) != null) Choice("Reviewing as", listOf("me" to "Myself", "both" to "Both"), if (settings.keyMoves == "me") "me" else "both",
+            if (game == null) "Whose key moves Next stops at in your own games. For other games, choose it in their review" else "Whose key moves Next stops at") { value -> change { it.copy(keyMoves = value) } }
+        else Choice("Reviewing as", listOf('w' to "White", 'b' to "Black", null to "Both"), settings.sides[game.url],
+            "Whose key moves Next stops at, and who is at the bottom. Kept for this game") { side -> change { it.copy(sides = if (side == null) it.sides - game.url else it.sides + (game.url to side)) } }
+        Choice("Arrows", listOf((true to false) to "Coach’s Arrows", (false to true) to "Best Move", (true to true) to "Coach’s Arrows + Best Move", (false to false) to "Off"),
+            settings.coachArrows to settings.bestArrows, "The coach’s show threats and the opponent’s answer") { (coach, best) -> change { it.copy(coachArrows = coach, bestArrows = best) } }
         Toggle("Verdicts on the board", settings.badges) { on -> change { it.copy(badges = on) } }
         Choice("Evaluation bar", listOf("above" to "Above the board", "beside" to "Beside it", "" to "Off"),
             if (!settings.evalBar) "" else if (settings.evalBeside) "beside" else "above") { value -> change { it.copy(evalBar = value != "", evalBeside = value == "beside") } }
@@ -180,18 +166,7 @@ private fun EngineSettings(settings: Settings, change: Change) {
     Section("Board") {
         Toggle("Judge moves as I play", settings.liveVerdicts, "Best, mistake, blunder… on every move you try") { on -> change { it.copy(liveVerdicts = on) } }
         Toggle("Engine lines", settings.engineLines) { on -> change { it.copy(engineLines = on) } }
-    }
-}
-
-@Composable
-internal fun Entry(icon: Int, title: String, about: String, modifier: Modifier = Modifier, end: @Composable () -> Unit) {
-    Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(painterResource(icon), null, Modifier.size(22.dp), tint = Green)
-        Column(Modifier.weight(1f).padding(start = 16.dp)) {
-            Text(title, style = Type.strong, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(about, style = Type.caption, color = palette.textMuted)
-        }
-        end()
+        Toggle("Best move arrow", settings.boardArrow) { on -> change { it.copy(boardArrow = on) } }
     }
 }
 
@@ -200,7 +175,7 @@ fun Toggle(title: String, on: Boolean, about: String? = null, enabled: Boolean =
     Row(Modifier.fillMaxWidth().toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = change).alpha(if (enabled) 1f else 0.45f).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, style = Type.body, color = palette.textPrimary)
+            Text(title, style = Type.strong, color = palette.textPrimary)
             if (about != null) Text(about, style = Type.caption, color = palette.textMuted)
         }
         Switch(on, null, colors = SwitchDefaults.colors(checkedTrackColor = Green, checkedThumbColor = Color.White,
@@ -213,12 +188,10 @@ fun Toggle(title: String, on: Boolean, about: String? = null, enabled: Boolean =
 @Composable
 fun <T> Choice(title: String, options: List<Pair<T, String>>, selected: T, about: String? = null, choose: (T) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Text(title, style = Type.body, color = palette.textPrimary)
+        Text(title, style = Type.strong, color = palette.textPrimary)
         if (about != null) Text(about, style = Type.caption, color = palette.textMuted)
         FlowRow(Modifier.padding(top = 10.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
-            for ((value, name) in options) Text(name, style = Type.label, color = if (value == selected) Color.White else palette.textSecondary,
-                modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (value == selected) Green else palette.selected)
-                    .selectable(value == selected, role = Role.RadioButton) { choose(value) }.padding(horizontal = 14.dp, vertical = 9.dp))
+            for ((value, name) in options) Chip(name, value == selected, role = Role.RadioButton) { choose(value) }
         }
     }
 }

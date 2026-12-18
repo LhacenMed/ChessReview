@@ -51,7 +51,7 @@ data class Explored(
         placement.split('/')[8 - uci[1].digitToInt()].flatMap { if (it.isDigit()) List(it.digitToInt()) { '.' } else listOf(it) }[uci[0] - 'a']
 }
 
-/** before: the position `move` was played in. The draws are those Chess.com ends a game with by itself. */
+/** before: the position `move` was played in. */
 fun explore(fen: String, move: String? = null, san: String? = null, marked: Set<Int> = emptySet(), before: Explored? = null): Explored {
     val board = Board().apply { loadFromFen(fen) }
     val white = board.sideToMove == Side.WHITE
