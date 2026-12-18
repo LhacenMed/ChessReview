@@ -1,4 +1,5 @@
 import com.android.build.api.variant.impl.VariantOutputImpl
+import groovy.json.JsonSlurper
 import java.util.Properties
 
 plugins {
@@ -92,6 +93,11 @@ android {
         versionCode = currentVersion.toVersionCode()
         versionName = currentVersion.toVersionName()
         ndk { abiFilters += "arm64-v8a" } // the only Stockfish build bundled
+        val push = firebaseConfig()
+        buildConfigField("String", "FIREBASE_APP_ID", "\"${push["appId"].orEmpty()}\"")
+        buildConfigField("String", "FIREBASE_API_KEY", "\"${push["apiKey"].orEmpty()}\"")
+        buildConfigField("String", "FIREBASE_PROJECT_ID", "\"${push["projectId"].orEmpty()}\"")
+        buildConfigField("String", "FIREBASE_SENDER_ID", "\"${push["senderId"].orEmpty()}\"")
     }
 
     // The release key lives outside version control: keystore.properties and release.jks in the project folder.
@@ -119,7 +125,10 @@ android {
         }
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true // the Firebase config push is set up from
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -134,7 +143,7 @@ android {
 
 androidComponents {
     onVariants { variant ->
-        variant.outputs.forEach { (it as? VariantOutputImpl)?.outputFileName?.set("chessreview-${currentVersion.toVersionName()}-${variant.name}.apk") }
+        variant.outputs.forEach { (it as? VariantOutputImpl)?.outputFileName?.set("chessreview-${currentVersion.toVersionName()}-${variant.name}-arm64-v8a.apk") }
     }
 }
 
@@ -154,6 +163,31 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.chesslib)
+    implementation(libs.androidx.lifecycle.process)
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.firebase.messaging)
     testImplementation(libs.junit)
     testImplementation(libs.json) // Android's own is not there in unit tests
+}
+
+/**
+ * Push's Firebase config, read from the `google-services.json` the Firebase console gives, at the project's root - its
+ * client for the release app, `com.lhacenmed.chessreview`. The file is Sona's project's, so it holds Sona's client too,
+ * which is left alone. Without the file, or without a client for this app in it, a build has no push and finds updates
+ * by checking alone.
+ */
+fun firebaseConfig(): Map<String, String> {
+    val file = rootProject.file("google-services.json").takeIf { it.exists() } ?: return emptyMap()
+    @Suppress("UNCHECKED_CAST")
+    val json = JsonSlurper().parse(file) as Map<String, Any?>
+    val project = json["project_info"] as Map<String, Any?>
+    val client = (json["client"] as List<Map<String, Any?>>).firstOrNull {
+        ((it["client_info"] as Map<*, *>)["android_client_info"] as Map<*, *>)["package_name"] == "com.lhacenmed.chessreview"
+    } ?: return emptyMap()
+    return mapOf(
+        "appId" to (client["client_info"] as Map<*, *>)["mobilesdk_app_id"].toString(),
+        "apiKey" to ((client["api_key"] as List<Map<*, *>>).first()["current_key"]).toString(),
+        "projectId" to project["project_id"].toString(),
+        "senderId" to project["project_number"].toString(),
+    )
 }
