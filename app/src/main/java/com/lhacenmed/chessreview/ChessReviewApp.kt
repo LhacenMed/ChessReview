@@ -12,6 +12,10 @@ import com.lhacenmed.chessreview.games.Reviews
 import com.lhacenmed.chessreview.review.Reviewer
 import com.lhacenmed.chessreview.settings.Store
 import com.lhacenmed.chessreview.sound.Sounds
+import com.lhacenmed.chessreview.update.UpdateMonitor
+import com.lhacenmed.chessreview.update.UpdateSettings
+import com.lhacenmed.chessreview.update.support.NetworkMonitor
+import com.lhacenmed.chessreview.update.support.UpdateNotifications
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,6 +31,9 @@ class ChessReviewApp : Application() {
     lateinit var reviews: Reviews
     lateinit var sounds: Sounds
     lateinit var analyses: Analyses
+    lateinit var networkMonitor: NetworkMonitor
+    lateinit var updateSettings: UpdateSettings
+    lateinit var updateMonitor: UpdateMonitor
     val capturing = MutableStateFlow(false) // the floating button is showing
 
     override fun onCreate() {
@@ -44,6 +51,13 @@ class ChessReviewApp : Application() {
         sounds = Sounds(this, store.settings)
         session.replied = sounds::move
         analyses = Analyses(filesDir.resolve("analyses"))
+        // The in-app updater - Sona's: keeps the latest release in view while the app is open, and the work
+        // that checks, delivers and installs one while it is closed scheduled as the Updates settings ask.
+        UpdateNotifications.createChannels(this)
+        networkMonitor = NetworkMonitor(this, scope)
+        updateSettings = UpdateSettings(this)
+        updateMonitor = UpdateMonitor(this, scope, networkMonitor, updateSettings)
+        updateMonitor.start()
     }
 }
 

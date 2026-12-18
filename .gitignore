@@ -9,3 +9,5 @@ captures/
 release.jks
 keystore.properties
 /graphify-out
+# Firebase config for push - Sona's project's, written by CI from a secret; see docs/RELEASING.md.
+google-services.json

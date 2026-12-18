@@ -33,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -69,6 +70,7 @@ enum class SettingsPage(val title: String, val about: String, val icon: Int) {
     THEME("Theme", "Board, pieces, background, sounds", R.drawable.ic_palette),
     REVIEW("Game Review", "Depth, arrows, key moves, coach", R.drawable.ic_star),
     ENGINE("Analysis Board", "Engine time and power, lines", R.drawable.ic_engine),
+    UPDATES("Updates", "Version, channel, automatic updates", R.drawable.ic_update),
 }
 
 typealias Change = ((Settings) -> Settings) -> Unit
@@ -122,12 +124,14 @@ private fun Account(account: String?, library: Library, profile: () -> Unit, unl
 }
 
 @Composable
-fun SettingsScreen(page: SettingsPage, settings: Settings, change: Change, sounds: Sounds, followLook: (Boolean) -> Unit, back: () -> Unit) = Screen(underBottom = page == SettingsPage.THEME) {
+fun SettingsScreen(page: SettingsPage, settings: Settings, change: Change, sounds: Sounds, followLook: (Boolean) -> Unit, back: () -> Unit,
+                   openChangelog: () -> Unit = {}, openCommits: () -> Unit = {}) = Screen(underBottom = page == SettingsPage.THEME) {
     TopBar(page.title, back)
     when (page) {
         SettingsPage.THEME -> ThemeSettings(settings, change, sounds, followLook)
         SettingsPage.REVIEW -> Page { ReviewSettings(settings, change) }
         SettingsPage.ENGINE -> Page { EngineSettings(settings, change) }
+        SettingsPage.UPDATES -> Page { UpdatesSettings(openChangelog, openCommits) }
     }
 }
 
@@ -180,7 +184,7 @@ private fun EngineSettings(settings: Settings, change: Change) {
 }
 
 @Composable
-private fun Entry(icon: Int, title: String, about: String, modifier: Modifier = Modifier, end: @Composable () -> Unit) {
+internal fun Entry(icon: Int, title: String, about: String, modifier: Modifier = Modifier, end: @Composable () -> Unit) {
     Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(icon), null, Modifier.size(22.dp), tint = Green)
         Column(Modifier.weight(1f).padding(start = 16.dp)) {
@@ -192,8 +196,8 @@ private fun Entry(icon: Int, title: String, about: String, modifier: Modifier = 
 }
 
 @Composable
-fun Toggle(title: String, on: Boolean, about: String? = null, change: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = change).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+fun Toggle(title: String, on: Boolean, about: String? = null, enabled: Boolean = true, change: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().toggleable(on, enabled = enabled, role = Role.Switch, onValueChange = change).alpha(if (enabled) 1f else 0.45f).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(title, style = Type.body, color = palette.textPrimary)

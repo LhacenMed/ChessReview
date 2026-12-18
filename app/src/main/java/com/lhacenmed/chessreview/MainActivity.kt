@@ -78,6 +78,10 @@ import com.lhacenmed.chessreview.ui.review.ReviewScreen
 import com.lhacenmed.chessreview.ui.settings.SettingsHome
 import com.lhacenmed.chessreview.ui.settings.SettingsPage
 import com.lhacenmed.chessreview.ui.settings.SettingsScreen
+import com.lhacenmed.chessreview.ui.settings.ChangelogScreen
+import com.lhacenmed.chessreview.ui.settings.CommitsScreen
+import com.lhacenmed.chessreview.update.support.UpdateNotifications
+import com.lhacenmed.chessreview.update.ui.UpdateGate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -85,10 +89,13 @@ import kotlinx.coroutines.withTimeoutOrNull
 private const val OPENING = 500L // milliseconds, at most
 
 class MainActivity : ComponentActivity() {
+    /** An update notification was tapped: the Updates page is to be opened. */
+    private var opensUpdates by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) opensUpdates = UpdateNotifications.opensUpdates(intent)
         enableEdgeToEdge()
         // The system's opening screen stays until what the phone has of the profile can be shown, rather than an empty page.
         runBlocking { withTimeoutOrNull(OPENING) { app.library.opened.join(); readPictures(app.library.knownPictures(), cacheDir) } }
@@ -143,6 +150,16 @@ class MainActivity : ComponentActivity() {
         }
         fun settingsPage(page: SettingsPage) = nav.open("$SETTINGS ${page.name}")
 
+        LaunchedEffect(opensUpdates) {
+            if (!opensUpdates) return@LaunchedEffect
+            nav.backTo(HOME)
+            settingsPage(SettingsPage.UPDATES)
+            opensUpdates = false
+        }
+        // A newer version found, offered over whatever is open - see UpdateGate.
+        val autoPrompt by app.updateSettings.autoPrompt.flow.collectAsStateWithLifecycle(app.updateSettings.autoPrompt.value)
+        UpdateGate(isAutoPromptEnabled = autoPrompt)
+
         Places(nav) { place ->
             val about = place.substringAfter(' ', "")
             when (place.substringBefore(' ')) {
@@ -167,7 +184,10 @@ class MainActivity : ComponentActivity() {
                 SETUP -> SetupScreen(remember { app.session.setupStart() }, settings.bottom == 'b', settings, { position, side ->
                     app.session.setUp(position, side).also { if (it == null) nav.back() }
                 }, { text -> app.library.import(text).let { nav.back(); nav.open("$GAME $it") } }, nav::back)
-                SETTINGS -> SettingsScreen(SettingsPage.valueOf(about), settings, change, app.sounds, app.library::followLook, nav::back)
+                SETTINGS -> SettingsScreen(SettingsPage.valueOf(about), settings, change, app.sounds, app.library::followLook, nav::back,
+                    openChangelog = { nav.open(CHANGELOG) }, openCommits = { nav.open(COMMITS) })
+                CHANGELOG -> ChangelogScreen(nav::back)
+                COMMITS -> CommitsScreen(nav::back)
                 else -> Home(settings, nav)
             }
         }
@@ -198,6 +218,12 @@ class MainActivity : ComponentActivity() {
                 TabItem(R.drawable.ic_settings, "Settings", tabs.targetPage == 1, Modifier.weight(1f)) { show(1) }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (UpdateNotifications.opensUpdates(intent)) opensUpdates = true
     }
 
     @Composable
@@ -242,5 +268,7 @@ class MainActivity : ComponentActivity() {
         const val ANALYSIS = "analysis"
         const val SETUP = "setup"
         const val SETTINGS = "settings"
+        const val CHANGELOG = "changelog"
+        const val COMMITS = "commits"
     }
 }
