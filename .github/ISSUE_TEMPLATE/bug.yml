@@ -1,0 +1,31 @@
+name: Bug
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw instead. A screenshot helps.
+    validations:
+      required: true
+  - type: textarea
+    id: game
+    attributes:
+      label: The game or position
+      description: If it is about one, paste its PGN or FEN. For a board that was not read, add the picture of it.
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: In Settings › Updates
+      placeholder: 1.3.0
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: Pixel 8, Android 16
+    validations:
+      required: true

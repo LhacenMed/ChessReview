@@ -3,6 +3,8 @@
 Chess Review stands on the work of others. Thank you, above all, to the Stockfish developers: without a free engine there
 would be no free review.
 
+Chess Review's own code is under the [GNU GPL, version 3](../LICENSE). What follows keeps its own terms.
+
 | What | From | Licence |
 | --- | --- | --- |
 | Stockfish | The Stockfish developers | GPLv3 (`licenses/stockfish.txt`) |

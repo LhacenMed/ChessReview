@@ -1,0 +1,15 @@
+name: Idea
+description: Something that would make Chess Review better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would it help you do?
+      description: The moment you missed it, in your own words.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?

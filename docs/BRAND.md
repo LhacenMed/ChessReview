@@ -59,3 +59,9 @@ Keep its proportions, colours and the gap around the letter. Don't put it on a b
 | Light green | `#B2E068` |
 | Ink | `#262421` |
 | Night | `#22211F` |
+
+## The cover
+
+[`cover.png`](images/cover.png) is what a shared link to the repository shows: 1280 × 640 and under 1 MB, as GitHub asks.
+Its pieces are drawn for this project. Change [`cover.svg`](images/cover.svg), then run
+`rsvg-convert docs/images/cover.svg -o docs/images/cover.png` and upload it under **Settings › General › Social preview**.

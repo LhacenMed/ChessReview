@@ -91,3 +91,8 @@ game, a star or a word to a chess friend helps another player find it.
 
 The analysis is the work of [Stockfish](https://stockfishchess.org), the free chess engine. Everything else we build on, with
 its licence, is in [Credits and licences](docs/CREDITS.md).
+
+## Licence
+
+The code is free software under the [GNU GPL, version 3](LICENSE): use it, change it and share it under the same terms.
+Artwork that belongs to others is not part of that, see [Credits and licences](docs/CREDITS.md).
