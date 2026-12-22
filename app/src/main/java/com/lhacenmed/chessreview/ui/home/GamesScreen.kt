@@ -1,5 +1,6 @@
 package com.lhacenmed.chessreview.ui.home
 
+import com.lhacenmed.chessreview.ui.design.rememberTabListState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -50,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -78,6 +80,7 @@ import com.lhacenmed.chessreview.platform.PLATFORMS
 import com.lhacenmed.chessreview.platform.told
 import com.lhacenmed.chessreview.settings.Settings
 import com.lhacenmed.chessreview.ui.design.Chip
+import com.lhacenmed.chessreview.ui.design.Corners
 import com.lhacenmed.chessreview.ui.design.Danger
 import com.lhacenmed.chessreview.ui.design.Green
 import com.lhacenmed.chessreview.ui.design.IconAction
@@ -103,13 +106,13 @@ import kotlinx.coroutines.launch
 
 /** The linked player's games, or the way to link one. */
 @Composable
-fun GamesScreen(library: Library, settings: Settings, analyse: () -> Unit, review: (String) -> Unit, open: (String) -> Unit) {
-    if (settings.account == null) LinkAccount(library, analyse) else GameList(library, settings.account, settings, review, open)
+fun GamesScreen(library: Library, settings: Settings, analyse: () -> Unit, review: (String) -> Unit, openPlayer: (String) -> Unit, open: (String) -> Unit) {
+    if (settings.account == null) LinkAccount(library, analyse) else GameList(library, settings.account, settings, review, openPlayer, open)
 }
 
 /** The linked player's games alone, to pick one to analyse. */
 @Composable
-fun HistoryScreen(library: Library, account: String?, review: (String) -> Unit, open: (String) -> Unit, back: () -> Unit) = Screen {
+fun HistoryScreen(library: Library, account: String?, review: (String) -> Unit, openPlayer: (String) -> Unit, open: (String) -> Unit, back: () -> Unit) = Screen {
     TopBar("Game History", back)
     if (account == null) return@Screen LinkAccount(library)
     val changes by library.changes.collectAsStateWithLifecycle()
@@ -120,12 +123,12 @@ fun HistoryScreen(library: Library, account: String?, review: (String) -> Unit, 
     LaunchedEffect(nearEnd, games?.size) { if (nearEnd && (games?.size ?: 0) >= limit) limit += PAGE }
     LazyColumn(Modifier.weight(1f).fillMaxWidth(), list) {
         if (games?.isEmpty() == true) item { NoGames("No games yet") }
-        items(games.orEmpty(), { it.url }) { GameRow(it, account, library, { review(it.url) }) { open(it.url) } }
+        items(games.orEmpty(), { it.url }) { GameRow(it, account, library, { review(it.url) }, openPlayer) { open(it.url) } }
     }
 }
 
 @Composable
-private fun NoGames(said: String) =
+internal fun NoGames(said: String) =
     Text(said, style = Type.body, color = palette.textMuted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(48.dp))
 
 @Composable
@@ -166,7 +169,7 @@ private fun LinkAccount(library: Library, analyse: (() -> Unit)? = null) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun GameList(library: Library, account: String, settings: Settings, review: (String) -> Unit, open: (String) -> Unit) {
+private fun GameList(library: Library, account: String, settings: Settings, review: (String) -> Unit, openPlayer: (String) -> Unit, open: (String) -> Unit) {
     val sync by library.sync.collectAsStateWithLifecycle()
     val changes by library.changes.collectAsStateWithLifecycle()
     var timeClass by rememberSaveable { mutableStateOf<String?>(null) }
@@ -181,7 +184,8 @@ private fun GameList(library: Library, account: String, settings: Settings, revi
         value = library.games(filter, limit)
     }
     val standing by produceState(library.knownStanding, account, changes) { value = library.standing() }
-    val list = rememberLazyListState()
+    val about by library.about.collectAsStateWithLifecycle()
+    val list = rememberTabListState()
     val nearEnd by remember { derivedStateOf { (list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) > list.layoutInfo.totalItemsCount - 12 } }
     LaunchedEffect(nearEnd, games?.size) { if (nearEnd && (games?.size ?: 0) >= limit) limit += PAGE }
     var listed by rememberSaveable { mutableStateOf(filter.toString()) } // coming back, it stays where it was
@@ -206,12 +210,15 @@ private fun GameList(library: Library, account: String, settings: Settings, revi
             PullToRefreshDefaults.Indicator(pull, pulled, Modifier.align(Alignment.TopCenter).padding(top = top), containerColor = palette.raised, color = Green)
         }) {
             LazyColumn(Modifier.fillMaxSize().drawWithContent { rows.record { this@drawWithContent.drawContent() }; drawLayer(rows) }, list, PaddingValues(top = if (searching) top else 0.dp)) {
-                if (!searching) item("profile") { Profile(library, account, settings, standing, sync) }
+                if (!searching) item("profile") { Profile(library, account, settings, standing, sync, about) }
                 val shown = games
                 if (shown?.isEmpty() == true) item {
                     NoGames(if (sync.running) "Your games will show here as they load" else if (filter == GameFilter()) "No games yet" else "No games match")
                 }
-                items(shown.orEmpty(), { it.url }) { GameRow(it, account, library, { review(it.url) }) { open(it.url) } }
+                // What is typed may be someone to look up, as chess.com's search finds members as well as games.
+                val typed = opponent.text.trim().toString()
+                if (searching && typed.isNotEmpty() && ' ' !in typed) item("visit") { VisitRow(typed) { openPlayer(typed) } }
+                items(shown.orEmpty(), { it.url }) { GameRow(it, account, library, { review(it.url) }, openPlayer) { open(it.url) } }
             }
         }
         // Over the profile there is only the magnifier; the bar comes once that has been scrolled away.
@@ -251,6 +258,19 @@ fun SyncState(sync: Sync) {
     if (sync.running && sync.total > 1) LinearProgressIndicator({ sync.done.toFloat() / sync.total }, Modifier.fillMaxWidth().height(2.dp), color = Green, trackColor = palette.raised, drawStopIndicator = {})
 }
 
+/** The way to someone's profile by the name typed. */
+@Composable
+private fun VisitRow(username: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClickLabel = "Profile", onClick = onClick).padding(horizontal = 12.dp).height(56.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Icon(painterResource(R.drawable.ic_search), null, Modifier.size(24.dp), tint = palette.icon)
+        Text(username, style = Type.strong, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text("Profile", style = Type.label, color = palette.textMuted)
+        Icon(painterResource(R.drawable.ic_next), null, Modifier.size(18.dp), tint = palette.textMuted)
+    }
+    Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(1.dp).background(palette.textPrimary.copy(alpha = 0.055f)))
+}
+
 class TimeClass(val name: String, val icon: Int, val color: Color)
 
 val TIME_CLASSES = linkedMapOf("rapid" to TimeClass("Rapid", R.drawable.ic_rapid, Green), "blitz" to TimeClass("Blitz", R.drawable.ic_blitz, Color(0xFFFAD541)),
@@ -264,7 +284,7 @@ fun TimeIcon(timeClass: String, size: Dp) {
 
 /** A game against someone: how it went for the player whose list this is, how accurate they were, or else its review. */
 @Composable
-private fun GameRow(game: Game, account: String, library: Library, review: () -> Unit, open: () -> Unit) {
+internal fun GameRow(game: Game, account: String, library: Library, review: () -> Unit, openPlayer: (String) -> Unit, open: () -> Unit) {
     val white = game.isWhite(account)
     val name = if (white) game.black else game.white
     val rating = if (white) game.blackRating else game.whiteRating
@@ -272,15 +292,19 @@ private fun GameRow(game: Game, account: String, library: Library, review: () ->
     Row(Modifier.fillMaxWidth().clickable(onClick = open).padding(horizontal = 12.dp).height(56.dp), verticalAlignment = Alignment.CenterVertically) {
         TimeIcon(game.timeClass, 24.dp)
         Spacer(Modifier.width(12.dp))
-        Avatar(player?.avatar, 32.dp, corners = 3.dp)
-        Spacer(Modifier.width(8.dp))
+        // The opponent leads to their profile, the rest of the row to the game; only someone there is a profile of.
+        val profile = if (player != null) Modifier.clip(Corners.small).clickable(onClickLabel = "Profile") { openPlayer(player.username) } else Modifier
         Row(Modifier.weight(1f).padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            MemberBadge(player, Modifier.padding(end = 4.dp))
-            player?.title?.let { TitleBadge(it) }
-            Text(name, style = Type.strong, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-            if (rating > 0) Text("($rating)", style = Type.body, color = palette.textPrimary.copy(alpha = 0.73f),
-                maxLines = 1, modifier = Modifier.padding(start = 4.dp))
-            Flair(player)
+            Row(Modifier.weight(1f, fill = false).then(profile).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Avatar(player?.avatar, 32.dp, corners = 3.dp)
+                Spacer(Modifier.width(8.dp))
+                MemberBadge(player, Modifier.padding(end = 4.dp))
+                player?.title?.let { TitleBadge(it) }
+                Text(name, style = Type.strong, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (rating > 0) Text("($rating)", style = Type.body, color = palette.textPrimary.copy(alpha = 0.73f),
+                    maxLines = 1, modifier = Modifier.padding(start = 4.dp))
+                Flair(player)
+            }
         }
         val (mark, said) = when {
             game.winner == null -> R.drawable.result_drawn to "Drawn"

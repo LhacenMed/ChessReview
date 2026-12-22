@@ -85,7 +85,7 @@ fun endings(position: Explored): Map<Int, Ending> = position.gameOver?.let {
     endings(position.fen, when (it.result) { "1-0" -> 'w'; "0-1" -> 'b'; else -> null }, Ending.MATED)
 }.orEmpty()
 
-private fun endings(fen: String, winner: Char?, lost: Ending): Map<Int, Ending> {
+internal fun endings(fen: String, winner: Char?, lost: Ending): Map<Int, Ending> {
     val board = parsePlacement(fen.substringBefore(' '))
     return listOf('w' to 'K', 'b' to 'k').associate { (side, king) ->
         board.indexOf(king) to (if (winner == null) Ending.DREW else if (winner == side) Ending.WON else lost)

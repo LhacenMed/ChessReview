@@ -64,15 +64,15 @@ fun Screen(flat: Boolean = false, underTop: Boolean = false, underBottom: Boolea
 
 private val LocalBackdrop = staticCompositionLocalOf { false } // there is one already
 
-/** The theme's background, for the screens inside to share: they move over it. */
+/** The theme's background, for the screens inside to share: they move over it. Not [shared], it is only behind them. */
 @Composable
-fun Backdrop(flat: Boolean = false, content: @Composable () -> Unit) {
+fun Backdrop(flat: Boolean = false, shared: Boolean = true, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(if (flat) palette.bottom else palette.top, palette.bottom)))) {
         palette.picture?.let { picture ->
             val wash = palette.wash
             Image(picture, null, Modifier.fillMaxSize().drawWithContent { drawContent(); drawRect(wash) }, contentScale = ContentScale.Crop)
         }
-        CompositionLocalProvider(LocalBackdrop provides true, content = content)
+        if (shared) CompositionLocalProvider(LocalBackdrop provides true, content = content) else content()
     }
 }
 

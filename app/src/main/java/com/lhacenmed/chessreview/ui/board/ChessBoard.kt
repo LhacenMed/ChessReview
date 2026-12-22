@@ -3,6 +3,7 @@ package com.lhacenmed.chessreview.ui.board
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,9 +23,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
@@ -34,12 +42,22 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.input.pointer.isAltPressed
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.isShiftPressed
+import com.lhacenmed.chessreview.review.Arrow
+import com.lhacenmed.chessreview.ui.design.DrawnSquare
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -88,14 +106,25 @@ internal fun slides(before: Array<Char?>, after: Array<Char?>): Map<Int, Int> {
 @Composable
 fun ChessBoard(
     fen: String, flipped: Boolean, look: BoardLook, modifier: Modifier = Modifier, marks: Marks = Marks(),
-    check: Boolean = false, legalMoves: List<String> = emptyList(), onPraise: (MoveClass) -> Unit = {}, onMove: (String) -> Unit = {},
+    check: Boolean = false, legalMoves: List<String> = emptyList(), turned: Boolean = false, onPraise: (MoveClass) -> Unit = {}, onMove: (String) -> Unit = {},
 ) {
     val measurer = rememberTextMeasurer()
     val board = remember(fen) { parsePlacement(fen.substringBefore(' ')) }
     val white = fen.split(' ')[1] == "w"
     var selected by remember(fen) { mutableStateOf<Int?>(null) }
-    var dragAt by remember(fen) { mutableStateOf<Offset?>(null) }
+    var dragAt by remember(fen) { mutableStateOf<Offset?>(null) } // where a piece is dragged to, once the finger moves
+    var pressed by remember(fen) { mutableStateOf(false) } // a piece is in hand, perhaps not dragged yet
     var promotions by remember(fen) { mutableStateOf<List<String>>(emptyList()) }
+    // What was drawn on each position, there again when it comes back, as on chess.com.
+    val notes = remember { mutableStateMapOf<String, Drawn>() }
+    val position = fen.split(' ').take(4).joinToString(" ")
+    val drawn = notes[position] ?: Drawn()
+    val effects = remember { mutableStateListOf<Effect>() } // ripples and flashes, which outlive the position
+    var pencil by remember(fen) { mutableStateOf<Mark?>(null) } // what is being drawn
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val taps = remember { longArrayOf(0, -1, 0) } // when the last tap ended, on which square, and how many came one after another
+    val rubbing = remember { arrayOfNulls<Job>(1) } // a tap rubs out what was drawn, unless it leads into drawing in another colour
     val verdict = marks.badge?.second
     val badge = verdict?.let { painterResource(it.look.badge) }
     val endings = marks.endings.mapValues { (_, ending) -> ending to ending.icon?.let { painterResource(it) } }
@@ -125,6 +154,14 @@ fun ChessBoard(
         motion.now to (quick || before == null)
     }
     fun since(then: Float) = motion.now - then
+    // They come at once, and fade when the piece is put down: those, and the board they were on.
+    val hints = if (look.legalMoves) selected?.let { from -> legalMoves.filter { it.startsWith(squareName(from)) }.map(::toSquare).toSet() }.orEmpty() else emptySet()
+    val hinted = remember { arrayOf(emptySet<Int>() to board) }
+    val fading = remember(hints) {
+        val (before, on) = hinted[0]
+        hinted[0] = hints to board
+        if (hints.isEmpty() && before.isNotEmpty()) Triple(before, on, motion.now).also { motion.lasting(HINTS_FADE) } else null
+    }
     val picked = remember(selected) { motion.lasting(300f); motion.now }
     val alarmed = remember(fen, check) { if (check) motion.lasting(CHECK); motion.now }
     // When the verdict came, or null where it was there from the start.
@@ -147,7 +184,12 @@ fun ChessBoard(
     LaunchedEffect(praised) { if (praised != null) onPraise(verdict!!) }
     var letGo by remember { mutableStateOf<Pair<Int, Float>?>(null) } // the square of the last drop, and when
     motion.endless = marks.badge != null && verdict == null
-    LaunchedEffect(fen, selected, check, verdict, marks.endings, motion.endless, dragAt != null, letGo, promotions) { motion.run(sideways) }
+    LaunchedEffect(fen, selected, check, verdict, marks.endings, motion.endless, dragAt != null, pressed, letGo, promotions, effects.lastOrNull()) { motion.run(sideways) }
+    fun flash(square: Int, kind: Vfx) {
+        effects.removeAll { since(it.began) > ILLEGAL_LASTS }
+        effects += Effect(square, kind, motion.now)
+        motion.lasting(ILLEGAL_LASTS)
+    }
 
     // The gesture outlives a composition: it reads these, not the values it started with.
     val legal by rememberUpdatedState(legalMoves)
@@ -180,47 +222,114 @@ fun ChessBoard(
                 if (promotions.isNotEmpty()) return@awaitEachGesture dismiss()
                 val side = size.width / 8f // read per gesture: the window can be resized
                 val square = squareAt(down.position, flipped, side) ?: return@awaitEachGesture
+                // A right click, or a finger held still, draws: as on chess.com's site, which its app does not have. Its colour is
+                // chosen there by Shift, Ctrl or Alt; here as well by tapping the square once, twice or three times first.
+                val drawing = currentEvent.buttons.isSecondaryPressed
+                val keys = currentEvent.keyboardModifiers
+                val tapped = if (taps[1] == square.toLong() && down.uptimeMillis - taps[0] <= viewConfiguration.doubleTapTimeoutMillis) taps[2].toInt() else 0
+                val color = when {
+                    keys.isShiftPressed -> 1
+                    keys.isCtrlPressed -> 2
+                    keys.isAltPressed -> 3
+                    else -> minOf(tapped, 3)
+                }
                 val before = selected
-                if (before != null && before != square && legal.any { it.startsWith(squareName(before) + squareName(square)) }) {
-                    tryMove(before, square)
+                // A tap on where the chosen piece can go plays it once the finger is lifted: held, it draws there instead.
+                val target = !drawing && before != null && before != square && legal.any { it.startsWith(squareName(before) + squareName(square)) }
+                // Any piece of the side to move is picked up, though it may have nowhere to go, as on chess.com.
+                val movable = !drawing && !target && legal.isNotEmpty() && board[square]?.isUpperCase() == white
+                if (!drawing && !target) selected = square.takeIf { movable }
+                if (tapped > 0) rubbing[0]?.cancel() // the taps go on: whether they rub out is for this one to say
+                // The places of a board that is not turned around, in squares, as squareTopLeft gives them.
+                fun fingerAt(at: Offset) = (at / side - Offset(0.5f, 0.5f)).let { if (flipped) Offset(7 - it.x, 7 - it.y) else it }
+                if (movable) { // it comes under the finger at once
+                    motion.held = Held(squareTopLeft(square, false, 1f)).also { it.finger = fingerAt(down.position) }
+                    pressed = true
+                }
+                /** The piece in hand goes back to its square. */
+                fun putBack() {
+                    val held = motion.held ?: return
+                    motion.held = null
+                    pressed = false
+                    motion.fly(listOf(Flight(held.at, square, motion.now, lean = held.angle))) { true }
+                }
+                var moved = down.position
+                val then = if (drawing) null else withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                    var lifted: Lifted? = null
+                    while (lifted == null) {
+                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                        if (change != null && change.pressed) { moved = change.position; motion.held?.finger = fingerAt(moved) }
+                        lifted = when {
+                            change == null -> Lifted.GONE
+                            !change.pressed -> Lifted.UP
+                            (change.position - down.position).getDistance() > viewConfiguration.touchSlop -> Lifted.MOVED
+                            else -> null
+                        }
+                    }
+                    lifted
+                }
+                if (then != Lifted.MOVED) putBack()
+                if (then == null) { // held: an arrow to where it is let go, or the square itself marked
+                    rubbing[0]?.cancel()
+                    taps[2] = 0
+                    if (!drawing) { if (!target) selected = before.takeIf { it != square }; haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
+                    pencil = Mark(square, square, color)
+                    var end = square
+                    while (true) {
+                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        end = squareAt(change.position, flipped, side) ?: end
+                        pencil = Mark(square, end, color)
+                        change.consume()
+                    }
+                    pencil = null
+                    notes[position] = (notes[position] ?: Drawn()).toggled(Mark(square, end, color))
+                    return@awaitEachGesture
+                }
+                if (then == Lifted.UP) { // perhaps the first of a few taps before drawing: rubbed out a moment later
+                    taps[2] = if (taps[1] == square.toLong() && down.uptimeMillis - taps[0] <= viewConfiguration.doubleTapTimeoutMillis) taps[2] + 1 else 1
+                    taps[0] = currentEvent.changes.first().uptimeMillis
+                    taps[1] = square.toLong()
+                    rubbing[0]?.cancel()
+                    rubbing[0] = scope.launch { delay(viewConfiguration.doubleTapTimeoutMillis); notes.remove(position) }
+                } else notes.remove(position) // anything else rubs it out at once
+                if (then == Lifted.GONE) return@awaitEachGesture
+                if (target) {
+                    if (tryMove(before!!, square)) flash(square, Vfx.TAPPED)
                     selected = null
                     return@awaitEachGesture
                 }
-                if (movesFrom(square).isEmpty()) {
-                    selected = null
+                if (then == Lifted.UP || !movable) {
+                    if (then == Lifted.UP && before == square) selected = null // a second tap puts it down
+                    // Somewhere the chosen piece cannot go: it is put down, and the square flashes red.
+                    if (then == Lifted.UP && before != null && before != square && !movable) flash(square, Vfx.ILLEGAL)
                     return@awaitEachGesture
                 }
-                selected = square
-                var dragging = false
+                var end: Offset? = moved
                 while (true) {
                     val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                     if (!change.pressed) break
-                    if (!dragging && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) dragging = true
-                    if (dragging) {
-                        // The places of a board that is not turned around, in squares, as squareTopLeft gives them.
-                        val at = (change.position / side - Offset(0.5f, 0.5f)).let { if (flipped) Offset(7 - it.x, 7 - it.y) else it }
-                        motion.held?.finger = at
-                        if (motion.held == null) motion.held = Held(squareTopLeft(square, false, 1f)).also { it.finger = at }
-                        dragAt = change.position
-                        change.consume()
-                    }
+                    val at = fingerAt(change.position)
+                    motion.held?.finger = at
+                    if (motion.held == null) motion.held = Held(squareTopLeft(square, false, 1f)).also { it.finger = at }
+                    dragAt = change.position
+                    end = change.position
+                    change.consume()
                 }
-                val end = dragAt
                 val held = motion.held
                 dragAt = null
+                pressed = false
                 motion.held = null
-                if (dragging && end != null && held != null) {
-                    val target = squareAt(end, flipped, side)
-                    letGo = (target ?: square) to motion.now
+                if (end != null && held != null) {
+                    val onto = squareAt(end, flipped, side)
+                    letGo = (onto ?: square) to motion.now
                     motion.lasting(160f)
                     last[1] = square to held
-                    if (target != null && target != square && tryMove(square, target)) selected = null
+                    if (onto != null && onto != square && tryMove(square, onto)) { selected = null; flash(onto, Vfx.DROPPED) }
                     else {
                         last[1] = null
                         motion.fly(listOf(Flight(held.at, square, motion.now, lean = held.angle))) { true } // back where it was
                     }
-                } else if (before == square) {
-                    selected = null // a second tap puts it down
                 }
             }
         },
@@ -233,21 +342,36 @@ fun ChessBoard(
             withTransform({
                 val pivot = at + Offset(side / 2, side * pose.pivot)
                 rotate(pose.angle, pivot)
+                if (turned) rotate(180f, at + Offset(side / 2, side / 2)) // for the player across the table
                 scale(pose.scale, pose.scale, pivot)
             }) { drawPiece(look.pieces.getValue(piece), at, side) }
         }
-        val held = motion.held.takeIf { dragAt != null }
+        val held = motion.held.takeIf { dragAt != null || pressed }
 
         drawSquares(look.theme)
         for (square in 0 until 64) {
             val at = squareTopLeft(square, flipped, side)
             marks.squares[square]?.let { drawRect(it, at, squareSize) }
+            drawn.squares[square]?.let { drawRect(SQUARE_COLORS[it], at, squareSize) }
+            pencil?.takeIf { it.from == it.to && it.from == square }?.let { drawRect(SQUARE_COLORS[it.color].copy(alpha = 0.4f), at, squareSize) }
             if (square == selected) clipRect(at.x, at.y, at.x + side, at.y + side) { // it fills the square from under the piece
-                drawCircle(look.theme.highlight, side * mix(0.36f, 0.72f, (since(picked) / 290f).coerceIn(0f, 1f)), at + Offset(side / 2, side / 2))
+                drawCircle(look.theme.highlight, side * mix(0.2f, 0.7071f, EASE_OUT.transform((since(picked) / 200f).coerceIn(0f, 1f))), at + Offset(side / 2, side / 2))
             }
             if (check && board[square] == (if (white) 'K' else 'k')) drawRect(CHECKED.copy(alpha = CHECKED.alpha * alarm(since(alarmed))), at, squareSize)
         }
         if (look.coordinates) drawCoordinates(look.theme, flipped, side, measurer)
+        for (effect in effects) { // chess.com's: a ripple where a piece lands, a red flash where it cannot go
+            val t = since(effect.began)
+            if (t > ILLEGAL_LASTS) continue
+            val at = squareTopLeft(effect.square, flipped, side)
+            clipRect(at.x, at.y, at.x + side, at.y + side) {
+                if (effect.kind == Vfx.ILLEGAL) drawRect(ILLEGAL, at, squareSize, alpha = 0.55f * (1 - SETTLE.transform((t / 700f).coerceIn(0f, 1f))))
+                val (color, strength) = if (effect.kind == Vfx.DROPPED) Color.White to 0.25f else Color.Black to 0.07f
+                val fading = (t / 300f).coerceIn(0f, 1f)
+                if (fading < 1) drawCircle(color, side / 2 * mix(0.6f, 1.5f, SETTLE.transform((t / 400f).coerceIn(0f, 1f))), at + Offset(side / 2, side / 2),
+                    alpha = strength * (1 - EASE_IN_OUT.transform(fading)))
+            }
+        }
 
         // The moving pieces and the nearer ones go over the others, and what is taken under them all.
         val flights = motion.flights.associateBy { it.to }.filterValues { since(it.began) * tempo < it.lasts }
@@ -281,13 +405,23 @@ fun ChessBoard(
                 })
             }
         }
-        if (look.legalMoves) selected?.let { from -> movesFrom(from).map(::toSquare).toSet() }.orEmpty().forEach { square ->
-            val center = squareTopLeft(square, flipped, side) + Offset(side / 2, side / 2)
-            val size = side * easeOut((since(picked) / 110f).coerceIn(0f, 1f))
-            if (board[square] == null) drawCircle(Color.Black.copy(alpha = 0.15f), size * 0.2f, center)
-            else drawCircle(Color.Black.copy(alpha = 0.15f), size * 0.45f, center, style = Stroke(size * 0.09f))
+        // chess.com's app: a dot on an empty square, the square darkened around a clear circle where a piece is taken.
+        fun hint(square: Int, taking: Boolean, strength: Float) {
+            val at = squareTopLeft(square, flipped, side)
+            val center = at + Offset(side / 2, side / 2)
+            val shade = Color.Black.copy(alpha = 0.14f * strength)
+            if (!taking) drawCircle(shade, side * 0.167f, center)
+            else clipRect(at.x, at.y, at.x + side, at.y + side) {
+                drawPath(Path().apply { fillType = PathFillType.EvenOdd; addRect(Rect(at, squareSize)); addOval(Rect(center, side * 0.455f)) }, shade)
+            }
+        }
+        for (square in hints) hint(square, board[square] != null, 1f)
+        fading?.let { (squares, on, began) ->
+            val left = 1 - since(began) / HINTS_FADE
+            if (left > 0) for (square in squares) hint(square, on[square] != null, left)
         }
         marks.arrows.sortedBy { it.kind != ArrowKind.BEST }.forEach { drawArrow(it, flipped, side) }
+        for (mark in drawn.arrows + listOfNotNull(pencil?.takeIf { it.from != it.to && it !in drawn.arrows })) drawArrow(Arrow(mark.from, mark.to, ArrowKind.IDEA), flipped, side, ARROW_COLORS[mark.color])
         marks.badge?.let { (square, _) ->
             val middle = badgeMiddle(square, flipped, side)
             val turn = motion.now * 0.45f
@@ -323,7 +457,7 @@ fun ChessBoard(
         if (inHand != null && held != null && motion.now >= 0) draw(inHand, Pose(held.at, HELD_SCALE, held.angle)) // reading the clock has it drawn again
     }
 
-    Promotions(promotions, flipped, look, maxWidth / 8) { move ->
+    Promotions(promotions, flipped, turned, look, maxWidth / 8) { move ->
         promotions = emptyList()
         last[1] = fromSquare(move) to Held(squareTopLeft(toSquare(move), false, 1f)) // it is there already
         onMove(move)
@@ -333,7 +467,7 @@ fun ChessBoard(
 
 /** The pieces a pawn can become, the queen on the square it gets to and the others on from there. */
 @Composable
-private fun Promotions(moves: List<String>, flipped: Boolean, look: BoardLook, side: Dp, choose: (String) -> Unit) {
+private fun Promotions(moves: List<String>, flipped: Boolean, turned: Boolean, look: BoardLook, side: Dp, choose: (String) -> Unit) {
     val shown = remember { arrayOf(moves) } // they stay while it closes
     if (moves.isNotEmpty()) shown[0] = moves
     val to = toSquare(shown[0].firstOrNull() ?: return)
@@ -345,7 +479,7 @@ private fun Promotions(moves: List<String>, flipped: Boolean, look: BoardLook, s
         AnimatedVisibility(moves.isNotEmpty(), Modifier.absoluteOffset(x = side * (if (flipped) 7 - to % 8 else to % 8)),
             enter = expandVertically(motion.fastEffectsSpec(), edge) + fadeIn(motion.fastEffectsSpec()), exit = shrinkVertically(motion.fastEffectsSpec(), edge) + fadeOut(motion.fastEffectsSpec())) {
             Column(Modifier.shadow(6.dp).background(Color.White)) {
-                for (move in order) Canvas(Modifier.size(side).clickable(moves.isNotEmpty(), role = Role.Button) { choose(move) }
+                for (move in order) Canvas(Modifier.size(side).graphicsLayer { rotationZ = if (turned) 180f else 0f }.clickable(moves.isNotEmpty(), role = Role.Button) { choose(move) }
                     .semantics { contentDescription = "Promote to ${name(move[4])}" }) {
                     drawPiece(look.pieces.getValue(if (white) move[4].uppercaseChar() else move[4]), Offset.Zero, size.width)
                 }
@@ -355,4 +489,35 @@ private fun Promotions(moves: List<String>, flipped: Boolean, look: BoardLook, s
 }
 
 private val CHECKED = Color(0x8FE43845)
+private val ILLEGAL = Color(0xFFE63946)
+private const val ILLEGAL_LASTS = 700f
+
+// chess.com's timing functions.
+private val EASE_OUT = CubicBezierEasing(0f, 0f, 0.58f, 1f)
+private val EASE_IN_OUT = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
+private val SETTLE = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
+private const val HINTS_FADE = 100f
+
+/** TAPPED and DROPPED: a ripple where a piece was played by a tap, dark, or dropped, light. */
+private enum class Vfx { TAPPED, DROPPED, ILLEGAL }
+private class Effect(val square: Int, val kind: Vfx, val began: Float)
+
+private enum class Lifted { UP, MOVED, GONE }
+
+/** A square marked, where from is to, or an arrow, in one of four colours: see SQUARE_COLORS and ARROW_COLORS. */
+internal data class Mark(val from: Int, val to: Int, val color: Int = 0)
+
+/** What the user drew on a position: marked squares by their colour, and arrows. Drawn again in its colour it is rubbed out;
+ *  in another it takes that one, as on chess.com. */
+internal data class Drawn(val squares: Map<Int, Int> = emptyMap(), val arrows: List<Mark> = emptyList()) {
+    fun toggled(mark: Mark): Drawn {
+        if (mark.from == mark.to) return copy(squares = if (squares[mark.from] == mark.color) squares - mark.from else squares + (mark.from to mark.color))
+        val same = arrows.firstOrNull { it.from == mark.from && it.to == mark.to }
+        return copy(arrows = if (same == mark) arrows - mark else arrows - listOfNotNull(same) + mark)
+    }
+}
+
+// chess.com's: plain, then with Shift, Ctrl and Alt.
+private val SQUARE_COLORS = listOf(DrawnSquare, Color(0xCCACCE59), Color(0xCCFFAA00), Color(0xCC52B0DC))
+private val ARROW_COLORS = listOf(Color(0xCCFFAA00), Color(0xCC9FCF3F), Color(0xCCF8553F), Color(0xCC48C1F9))
 

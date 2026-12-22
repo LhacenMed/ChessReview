@@ -35,7 +35,7 @@ class Stockfish(executable: String, network: String, private var threads: Int, h
      * `onUpdate` the best `lines` so far each time they change, best first. Returns false without searching if no longer `wanted`.
      */
     fun analyse(position: String, lines: Int, limit: String, threads: Int, wanted: () -> Boolean,
-                onUpdate: (List<EngineLine>) -> Unit): Boolean {
+                onBest: (String) -> Unit = {}, onUpdate: (List<EngineLine>) -> Unit): Boolean {
         synchronized(guard) {
             if (!wanted()) return false // given up before stop() could reach the search
             if (threads != this.threads) { // only when changed: Stockfish restarts its threads for it
@@ -53,6 +53,7 @@ class Stockfish(executable: String, network: String, private var threads: Int, h
             while (true) {
                 val line = output.readLine() ?: throw IOException("Stockfish stopped")
                 if (line.startsWith("bestmove")) {
+                    line.split(WHITESPACE).getOrNull(1)?.takeIf { it != "(none)" }?.let(onBest) // where its strength is held back, not always the first line
                     // The final ranking stands whole, bounds and all: a line left out would leave an older one in.
                     found.putAll(last)
                     if (found.isNotEmpty()) onUpdate(found.values.distinctBy { it.moves.first() })
@@ -73,6 +74,9 @@ class Stockfish(executable: String, network: String, private var threads: Int, h
     }
 
     fun stop() = synchronized(guard) { if (searching) send("stop") }
+
+    /** A UCI option, between searches. */
+    fun set(name: String, value: Any) = send("setoption name $name value $value")
 
     private fun send(command: String) = synchronized(guard) {
         input.write(command)

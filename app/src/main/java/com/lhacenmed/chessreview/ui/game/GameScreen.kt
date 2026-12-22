@@ -1,8 +1,8 @@
 package com.lhacenmed.chessreview.ui.game
 
+import androidx.activity.compose.BackHandler
 import android.content.Context
 import android.content.Intent
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -97,7 +97,7 @@ private const val DIALOG_AFTER = 1720L // from the result on
 @Composable
 fun GameScreen(open: OpenGame, onTop: Boolean, reviewed: Int?, settings: Settings, library: Library, sounds: Sounds,
                back: () -> Unit, review: () -> Unit, analyse: (index: Int, flipped: Boolean) -> Unit, openSettings: () -> Unit,
-               glance: () -> Unit, calm: () -> Unit) {
+               glance: () -> Unit, calm: () -> Unit, openPlayer: (String) -> Unit) {
     val game = open.game
     val parsed = open.parsed
     if (game == null || parsed == null) return Loading(open.error, back)
@@ -156,7 +156,7 @@ fun GameScreen(open: OpenGame, onTop: Boolean, reviewed: Int?, settings: Setting
     fun PlayerRow(white: Boolean) {
         val name = if (white) game.white else game.black
         val player = rememberPlayer(library, name, game)
-        PlayerBar(player, name, if (white) game.whiteRating else game.blackRating, parsed.clock(white, index), white, lost = game.winner == if (white) 'b' else 'w') {
+        PlayerBar(player, name, if (white) game.whiteRating else game.blackRating, parsed.clock(white, index), white, dim = game.winner == if (white) 'b' else 'w', open = openPlayer) {
             if (moved) Taken(lost(parsed.positions[0].fen, position.fen, !white), lead(position.fen, white))
             else if ((if (white) game.whiteRating else game.blackRating) > 0) Rating(game.timeClass, if (white) game.whiteRating else game.blackRating, open.ratingChanges.let { if (white) it.first else it.second }, ending)
         }
@@ -204,7 +204,7 @@ fun Loading(error: String?, back: () -> Unit) = Screen {
 
 /** The game's moves in a row under its name, kept around the one shown. */
 @Composable
-private fun GameStrip(line: List<Explored>, index: Int, goTo: (Int) -> Unit) {
+internal fun GameStrip(line: List<Explored>, index: Int, goTo: (Int) -> Unit) {
     // Each move has a cell; -i is the number before move i.
     val cells = remember(line) { (1..line.lastIndex).flatMap { i -> if (i == 1 || line[i - 1].whiteToMove) listOf(-i, i) else listOf(i) } }
     val list = rememberLazyListState(maxOf(0, cells.indexOf(index)))
@@ -237,12 +237,15 @@ fun TitleBadge(title: String) = Text(title, style = Type.tiny, color = Color.Whi
 
 /** A player beside the board: who, how strong, and the time they had left. below: what there is to say under that. */
 @Composable
-private fun PlayerBar(player: Player?, name: String, rating: Int, clock: String?, white: Boolean, lost: Boolean, below: @Composable () -> Unit) = BoxWithConstraints {
+internal fun PlayerBar(player: Player?, name: String, rating: Int, clock: String?, white: Boolean, dim: Boolean, open: ((String) -> Unit)? = null,
+                       below: @Composable () -> Unit) = BoxWithConstraints {
     val roomy = maxWidth > 300.dp // beside the board, the name comes first
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-        Avatar(player?.avatar, 32.dp, corners = 0.dp)
+        // Who they are, with their profile behind it, as on chess.com: only for someone there is a profile of.
+        val profile = if (player != null && open != null) Modifier.clip(Corners.small).clickable(onClickLabel = "Profile") { open(player.username) } else Modifier
+        Box(profile) { Avatar(player?.avatar, 32.dp, corners = 0.dp) }
         Column(Modifier.weight(1f)) {
-            Row(Modifier.height(18.4.dp), verticalAlignment = Alignment.CenterVertically) { // as high before the flag has loaded
+            Row(Modifier.height(18.4.dp).then(profile), verticalAlignment = Alignment.CenterVertically) { // as high before the flag has loaded
                 MemberBadge(player, Modifier.padding(end = 4.dp))
                 player?.title?.let { TitleBadge(it) }
                 Text(name, style = Type.strong, color = palette.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -254,8 +257,8 @@ private fun PlayerBar(player: Player?, name: String, rating: Int, clock: String?
             }
             Row(Modifier.height(18.4.dp), verticalAlignment = Alignment.CenterVertically) { below() }
         }
-        // Each side's own colour, all along; dimmed for the one who lost.
-        if (clock != null) Box(Modifier.size(if (roomy) 106.dp else 72.dp, 34.dp).alpha(if (lost) 0.45f else 1f).clip(Corners.small).background(if (white) Color.White else Color(0xFF1C1B19)).padding(end = if (roomy) 22.dp else 10.dp), Alignment.CenterEnd) {
+        // Each side's own colour, all along; dimmed for the one who lost, or while it stands.
+        if (clock != null) Box(Modifier.size(if (roomy) 106.dp else 72.dp, 34.dp).alpha(if (dim) 0.45f else 1f).clip(Corners.small).background(if (white) Color.White else Color(0xFF1C1B19)).padding(end = if (roomy) 22.dp else 10.dp), Alignment.CenterEnd) {
             Text(clock, style = Type.body, maxLines = 1, color = if (white) Color(0xFF2F2D2A) else Color.White)
         }
     }

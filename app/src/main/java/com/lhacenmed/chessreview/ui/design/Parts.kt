@@ -1,5 +1,12 @@
 package com.lhacenmed.chessreview.ui.design
 
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.Flow
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.ScrollState
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -121,10 +128,31 @@ fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
+/** Taps on the tab that is open already, for the page it shows to go back to its top, as Android's tab bars do. */
+val LocalTabTapped = staticCompositionLocalOf<Flow<Unit>> { emptyFlow() }
+
+/** A page's scroll, back to its top at a tap on its tab. */
+@Composable
+fun rememberTabScrollState(): ScrollState {
+    val scroll = rememberScrollState()
+    val taps = LocalTabTapped.current
+    LaunchedEffect(scroll, taps) { taps.collect { scroll.animateScrollTo(0) } }
+    return scroll
+}
+
+/** A page's list, back to its top at a tap on its tab. */
+@Composable
+fun rememberTabListState(): LazyListState {
+    val list = rememberLazyListState()
+    val taps = LocalTabTapped.current
+    LaunchedEffect(list, taps) { taps.collect { list.animateScrollToItem(0) } }
+    return list
+}
+
 /** What a page that scrolls holds. */
 @Composable
 fun ColumnScope.Page(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.weight(1f).align(Alignment.CenterHorizontally).verticalScroll(rememberScrollState()).widthIn(max = 600.dp).fillMaxWidth()
+    Column(Modifier.weight(1f).align(Alignment.CenterHorizontally).verticalScroll(rememberTabScrollState()).widthIn(max = 600.dp).fillMaxWidth()
         .padding(horizontal = 12.dp).padding(bottom = 24.dp), content = content)
 }
 

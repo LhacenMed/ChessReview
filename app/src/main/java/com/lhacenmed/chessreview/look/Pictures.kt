@@ -22,11 +22,29 @@ class BoardLook(val theme: BoardTheme, val pieces: Map<Char, ImageBitmap>, val c
 @Composable
 fun rememberBoardLook(settings: Settings): BoardLook {
     val context = LocalContext.current
-    val theme = remember(settings.board) { boardTheme(context, settings.board) }
-    val pieces = remember(settings.pieces) { pieceSet(context, settings.pieces) }
+    val theme = remember(settings.board) { shared(context, Part.BOARD, settings.board) { boardTheme(context, settings.board) } }
+    val pieces = remember(settings.pieces) { shared(context, Part.PIECES, settings.pieces) { pieceSet(context, settings.pieces) } }
     return remember(theme, pieces, settings.coordinates, settings.legalMoves, settings.animation) {
         BoardLook(theme, pieces, settings.coordinates, settings.legalMoves, settings.animation)
     }
+}
+
+// The board and set in use, unpacked once for the whole app, ahead of time: each screen with a board would else unpack them
+// again, on the main thread, and hold up going to it and back. One of each, so that trying others keeps nothing.
+private val unpacked = HashMap<Part, Pair<String, Any>>()
+
+@Suppress("UNCHECKED_CAST")
+private fun <T : Any> shared(context: Context, part: Part, id: String, unpack: () -> T): T {
+    // A player's own may be replaced under the same name.
+    val key = if (id.startsWith(LOADED)) "$id ${loaded(context, part, id.removePrefix(LOADED)).lastModified()}" else id
+    synchronized(unpacked) { unpacked[part]?.takeIf { it.first == key }?.let { return it.second as T } }
+    return unpack().also { synchronized(unpacked) { unpacked[part] = key to it } }
+}
+
+/** Unpacks the settings' board and set, off the main thread, for screens to have them at once. */
+fun unpackLooks(context: Context, settings: Settings) {
+    shared(context, Part.BOARD, settings.board) { boardTheme(context, settings.board) }
+    shared(context, Part.PIECES, settings.pieces) { pieceSet(context, settings.pieces) }
 }
 
 /** A part's picture, null if it has none or is not there. It is only unpacked here, when it is shown: on the phone it

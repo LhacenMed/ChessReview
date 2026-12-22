@@ -95,8 +95,9 @@ internal class Database(context: Context) : SQLiteOpenHelper(context, "library.d
     )
 
     fun games(username: String, filter: GameFilter, limit: Int): List<Game> {
-        val where = mutableListOf("g.url NOT LIKE '$IMPORTED%'")
-        val values = mutableListOf<String>()
+        // Games of others opened from their profiles are kept here too: the list is the player's own.
+        val where = mutableListOf("g.url NOT LIKE '$IMPORTED%'", "(g.white = ? COLLATE NOCASE OR g.black = ? COLLATE NOCASE)")
+        val values = mutableListOf(username, username)
         fun add(condition: String, vararg with: String) { where += condition; values += with }
         filter.timeClass?.let { add("g.time_class = ?", it) }
         when (filter.outcome) {
@@ -116,10 +117,11 @@ internal class Database(context: Context) : SQLiteOpenHelper(context, "library.d
 
     fun standing(username: String): Standing {
         // SQLite takes the other columns from the row that has the maximum.
+        val theirs = "(white = ? COLLATE NOCASE OR black = ? COLLATE NOCASE)"
         val ratings = readableDatabase.rawQuery("SELECT time_class, CASE WHEN white = ? THEN white_rating ELSE black_rating END, MAX(end_time) AS last FROM games WHERE rated = 1 " +
-            "GROUP BY time_class ORDER BY last DESC", arrayOf(username)).rows { getString(0) to getInt(1) }
-        fun count(what: String) = readableDatabase.rawQuery("SELECT COUNT(*) FROM $what", null).rows { getInt(0) }.first()
-        return Standing(count("games WHERE url NOT LIKE '$IMPORTED%'"), ratings)
+            "AND $theirs GROUP BY time_class ORDER BY last DESC", arrayOf(username, username, username)).rows { getString(0) to getInt(1) }
+        val count = readableDatabase.rawQuery("SELECT COUNT(*) FROM games WHERE url NOT LIKE '$IMPORTED%' AND $theirs", arrayOf(username, username)).rows { getInt(0) }.first()
+        return Standing(count, ratings)
     }
 
     fun about(username: String): Pair<JSONObject, Long> = readableDatabase.rawQuery("SELECT page, asked FROM about WHERE username = ?", arrayOf(username))
@@ -134,8 +136,9 @@ internal class Database(context: Context) : SQLiteOpenHelper(context, "library.d
 
     fun imported(): List<Pair<Game, String>> = readableDatabase.rawQuery("SELECT $columns, g.pgn FROM $source WHERE g.url LIKE '$IMPORTED%'", null).rows { game() to getString(16) }
 
-    fun ratedBefore(game: Game): Game? = readableDatabase.rawQuery("SELECT $columns FROM $source WHERE g.time_class = ? AND g.rated = 1 " +
-        "AND g.end_time < ? ORDER BY g.end_time DESC LIMIT 1", arrayOf(game.timeClass, "${game.endTime}")).rows { game() }.firstOrNull()
+    fun ratedBefore(game: Game, username: String): Game? = readableDatabase.rawQuery("SELECT $columns FROM $source WHERE g.time_class = ? AND g.rated = 1 " +
+        "AND g.end_time < ? AND (g.white = ? COLLATE NOCASE OR g.black = ? COLLATE NOCASE) ORDER BY g.end_time DESC LIMIT 1",
+        arrayOf(game.timeClass, "${game.endTime}", username, username)).rows { game() }.firstOrNull()
 
     fun rivalChange(url: String): Int? = readableDatabase.rawQuery("SELECT change FROM rival_changes WHERE url = ?", arrayOf(url)).rows { getInt(0) }.firstOrNull()
 

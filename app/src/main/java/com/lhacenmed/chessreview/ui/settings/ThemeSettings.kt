@@ -286,13 +286,17 @@ private fun ApplyTheme(themes: List<Theme>, settings: Settings, change: Change, 
     }
 }
 
+// Two pictures at a time: those not begun yet are dropped when the screen is left, rather than all unpacked together,
+// holding up the phone while it goes back.
+private val UNPACKING = Dispatchers.IO.limitedParallelism(2)
+
 /** What an item looks like: a board's corner, a set's knight, a background. mode: "light", "dark" or "system". */
 @Composable
 private fun Picture(part: Part, id: String, mode: String, modifier: Modifier) {
     val context = LocalContext.current
     when (part) {
         Part.BOARD -> {
-            val theme by produceState<BoardTheme?>(null, id) { value = withContext(Dispatchers.IO) { boardTheme(context, id, smaller = 2) } }
+            val theme by produceState<BoardTheme?>(null, id) { value = withContext(UNPACKING) { boardTheme(context, id, smaller = 2) } }
             Canvas(modifier) {
                 val shown = theme ?: return@Canvas
                 if (shown.image != null) { // its top left corner, two squares each way
@@ -302,12 +306,12 @@ private fun Picture(part: Part, id: String, mode: String, modifier: Modifier) {
             }
         }
         Part.PIECES -> {
-            val knight by produceState<ImageBitmap?>(null, id) { value = withContext(Dispatchers.IO) { piece(context, id, 'N') } }
+            val knight by produceState<ImageBitmap?>(null, id) { value = withContext(UNPACKING) { piece(context, id, 'N') } }
             Box(modifier.background(Color(0x33000000)).padding(4.dp), Alignment.Center) { knight?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium) } }
         }
         Part.BACKGROUND -> {
             val dark = isDark(mode)
-            val shown by produceState<Palette?>(null, id, dark) { value = withContext(Dispatchers.IO) { paletteOf(context, id, dark, smaller = 8) } }
+            val shown by produceState<Palette?>(null, id, dark) { value = withContext(UNPACKING) { paletteOf(context, id, dark, smaller = 8) } }
             Box(modifier.background(Brush.verticalGradient(listOf(shown?.top ?: Color.Transparent, shown?.bottom ?: Color.Transparent))).border(1.dp, palette.hairline, TILE)) {
                 shown?.picture?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             }

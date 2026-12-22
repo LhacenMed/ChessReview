@@ -35,6 +35,7 @@ import org.json.JSONObject
 
 /** Games read from the phone at a time. */
 const val PAGE = 60
+private const val VISITED_MONTHS = 2 // of someone else's games: the latest, and the one before for early in a month
 private const val CHECK_KEEPS = 5 * 60_000L // milliseconds; how long the platform is not asked again unless the user wants it
 private const val PLAYER_KEEPS = 3 * 24 * 3600_000L // milliseconds; pictures and flairs change
 
@@ -47,6 +48,9 @@ enum class Outcome(val title: String) { WON("Won"), LOST("Lost"), DRAWN("Drawn")
 data class Standing(val games: Int, val ratings: List<Pair<String, Int>>)
 
 /** How loading games goes. done of total: months. */
+/** What is shown of another player: their page, if it could be had, and their latest games with their PGNs. */
+class Visit(val about: About?, val games: List<Pair<Game, String>>)
+
 data class Sync(val running: Boolean = false, val done: Int = 0, val total: Int = 0, val error: String? = null)
 
 /** The linked player's games and the reviews made of them, kept on the phone. */
@@ -160,7 +164,7 @@ class Library(private val context: Context, private val store: Store, private va
         if (!game.rated) return@withContext null
         val username = if (white) game.white else game.black
         fun rating(of: Game) = if (of.isWhite(username)) of.whiteRating else of.blackRating
-        if (username.equals(store.settings.value.account, ignoreCase = true)) return@withContext db.ratedBefore(game)?.let { rating(game) - rating(it) }
+        if (username.equals(store.settings.value.account, ignoreCase = true)) return@withContext db.ratedBefore(game, username)?.let { rating(game) - rating(it) }
         db.rivalChange(game.url) ?: if (!ask) null else runCatching {
             // shortcut: looks in the month of the game only, so an opponent's first game of a month has no change
             platform.games(username, Instant.ofEpochSecond(game.endTime).atZone(ZoneOffset.UTC).let { "%d/%02d".format(it.year, it.monthValue) })
@@ -204,6 +208,18 @@ class Library(private val context: Context, private val store: Store, private va
             players[username.lowercase()] = it to now
         }
     }
+
+    /** Someone else's page and latest games, as their platform has them now: shown, not kept. Throws with the reason if
+     *  the games cannot be had. */
+    suspend fun visit(username: String): Visit = withContext(Dispatchers.IO) {
+        val about = try { platform.about(platform.page(username, JSONObject())) } catch (_: Exception) { null } // the games are what matters
+        val months = platform.months(username).ifEmpty { platform.player(username); emptyList() } // says so if there is no such player
+        val games = months.asReversed().take(VISITED_MONTHS).flatMap { platform.games(username, it) }
+        Visit(about, games.sortedByDescending { it.first.endTime })
+    }
+
+    /** Keeps a game seen on someone's page, to open and review it as any other. Not one of the linked player's list. */
+    suspend fun keep(game: Game, pgn: String) = withContext(Dispatchers.IO) { if (db.game(game.url) == null) db.saveGame(game, pgn) }
 
     /** The review of a game at this strength, or else its strongest, with the strength it has. */
     suspend fun review(url: String, depth: Int): Pair<Int, List<PositionEval>>? = withContext(Dispatchers.IO) { db.review(url, depth) }

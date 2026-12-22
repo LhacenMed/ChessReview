@@ -106,7 +106,7 @@ fun DrawScope.drawCoordinates(theme: BoardTheme, flipped: Boolean, side: Float, 
 }
 
 /** An arrow: straight, or in an L for a knight, its tip in the middle of the square. */
-fun DrawScope.drawArrow(arrow: Arrow, flipped: Boolean, side: Float) {
+fun DrawScope.drawArrow(arrow: Arrow, flipped: Boolean, side: Float, color: Color = arrow.kind.color) {
     val middle = Offset(side / 2, side / 2)
     val start = squareTopLeft(arrow.from, flipped, side) + middle
     val end = squareTopLeft(arrow.to, flipped, side) + middle
@@ -136,7 +136,7 @@ fun DrawScope.drawArrow(arrow: Arrow, flipped: Boolean, side: Float) {
         if (corner != null) line(corner - a * half - b * half)
         line(tail - a * half)
         close()
-    }, arrow.kind.color)
+    }, color)
 }
 
 internal const val BADGE = 0.5f // a badge's width

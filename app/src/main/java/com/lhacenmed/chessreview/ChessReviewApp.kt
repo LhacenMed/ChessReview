@@ -12,6 +12,7 @@ import com.lhacenmed.chessreview.engine.Analyst
 import com.lhacenmed.chessreview.engine.EngineNetwork
 import com.lhacenmed.chessreview.games.Library
 import com.lhacenmed.chessreview.games.Reviews
+import com.lhacenmed.chessreview.play.Match
 import com.lhacenmed.chessreview.review.Reviewer
 import com.lhacenmed.chessreview.settings.Store
 import com.lhacenmed.chessreview.sound.Sounds
@@ -20,6 +21,7 @@ import com.lhacenmed.chessreview.update.UpdateSettings
 import com.lhacenmed.chessreview.update.support.NetworkMonitor
 import com.lhacenmed.chessreview.update.support.UpdateNotifications
 import kotlinx.coroutines.CoroutineScope
+import com.lhacenmed.chessreview.look.unpackLooks
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +37,7 @@ class ChessReviewApp : Application() {
     lateinit var reviews: Reviews
     lateinit var sounds: Sounds
     lateinit var analyses: Analyses
+    lateinit var match: Match
     lateinit var networkMonitor: NetworkMonitor
     lateinit var updateSettings: UpdateSettings
     lateinit var updateMonitor: UpdateMonitor
@@ -55,6 +58,8 @@ class ChessReviewApp : Application() {
         sounds = Sounds(this, store.settings)
         session.replied = sounds::move
         analyses = Analyses(filesDir.resolve("analyses"))
+        match = Match(stockfish, network, scope).also { it.moved = sounds::move }
+        scope.launch(Dispatchers.IO) { store.settings.collect { unpackLooks(this@ChessReviewApp, it) } }
         if (!store.importsSaved) scope.launch {
             library.imported().forEachIndexed { i, (game, pgn) ->
                 val line = runCatching { parsePgn(pgn).positions }.getOrNull() ?: return@forEachIndexed

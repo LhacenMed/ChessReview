@@ -64,6 +64,13 @@ data class Settings(
     val engineLines: Boolean = true,
     val liveVerdicts: Boolean = true,
     val boardArrow: Boolean = true, // to the best move
+    // Play
+    val botLevel: Int = 1, // 1 to 25, see LEVELS
+    val botTime: String = "", // "15+10", minutes and seconds added a move; "": no timer
+    val friendTime: String = "",
+    val rotates: Boolean = false, // between two people the board turns to the side to move; else the pieces do, for across a table
+    val playEvalBar: Boolean = false, val playThreats: Boolean = false, val playSuggestions: Boolean = false,
+    val playFeedback: Boolean = false, val playEngine: Boolean = false, val playHints: Boolean = true, val playTakebacks: Boolean = true,
 ) {
     /** Whom a game is reviewed for: true for White, false for Black, null for both. */
     fun reviewedSide(game: Game): Boolean? {
@@ -122,6 +129,9 @@ class Store(private val context: Context) {
             putBoolean("autoplay", settings.autoplay); putInt("autoplayDelay", settings.autoplayDelay)
             putBoolean("coach", settings.coach); putBoolean("voice", settings.voice)
             putBoolean("engineLines", settings.engineLines); putBoolean("liveVerdicts", settings.liveVerdicts); putBoolean("boardArrow", settings.boardArrow)
+            putInt("botLevel", settings.botLevel); putString("botTime", settings.botTime); putString("friendTime", settings.friendTime); putBoolean("rotates", settings.rotates)
+            putBoolean("playEvalBar", settings.playEvalBar); putBoolean("playThreats", settings.playThreats); putBoolean("playSuggestions", settings.playSuggestions)
+            putBoolean("playFeedback", settings.playFeedback); putBoolean("playEngine", settings.playEngine); putBoolean("playHints", settings.playHints); putBoolean("playTakebacks", settings.playTakebacks)
         }
     }
 
@@ -147,6 +157,10 @@ class Store(private val context: Context) {
             coach = prefs.getBoolean("coach", true), voice = prefs.getBoolean("voice", false),
             engineLines = prefs.getBoolean("engineLines", true), liveVerdicts = prefs.getBoolean("liveVerdicts", true),
             boardArrow = prefs.getBoolean("boardArrow", prefs.getBoolean("bestArrows", true)), // they were one setting
+            botLevel = prefs.getInt("botLevel", default.botLevel).coerceIn(1, 25), botTime = text("botTime", default.botTime), friendTime = text("friendTime", default.friendTime),
+            rotates = prefs.getBoolean("rotates", false), playEvalBar = prefs.getBoolean("playEvalBar", false), playThreats = prefs.getBoolean("playThreats", false),
+            playSuggestions = prefs.getBoolean("playSuggestions", false), playFeedback = prefs.getBoolean("playFeedback", false), playEngine = prefs.getBoolean("playEngine", false),
+            playHints = prefs.getBoolean("playHints", true), playTakebacks = prefs.getBoolean("playTakebacks", true),
         ).let { ids.entries.fold(it) { settings, (part, id) -> if (id == null) settings else settings.with(part, id) } }
     }
 

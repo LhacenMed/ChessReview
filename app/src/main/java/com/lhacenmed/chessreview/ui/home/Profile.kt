@@ -22,7 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,7 +47,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lhacenmed.chessreview.R
 import com.lhacenmed.chessreview.games.About
 import com.lhacenmed.chessreview.games.Badge
@@ -81,11 +79,10 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 
-/** The linked player on top of their games. */
+/** A player on top of their games: the linked one, or anyone whose name was tapped. about: their page, null until it is had. */
 @Composable
-fun Profile(library: Library, account: String, settings: Settings, standing: Standing?, sync: Sync) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+fun Profile(library: Library, account: String, settings: Settings, standing: Standing?, sync: Sync, about: About?) = BoxWithConstraints(Modifier.fillMaxWidth()) {
     val player = rememberPlayer(library, account)
-    val about by library.about.collectAsStateWithLifecycle()
     val columns = maxOf(5, (maxWidth / 90.dp).toInt())
     val square = maxWidth / columns
     Banner(settings, columns, square)

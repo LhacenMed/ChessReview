@@ -148,6 +148,7 @@ val ArrowKind.color get() = when (this) {
 }
 val ReplySquare = Color(0xE6FFB428)
 val TargetSquare = Color(0xCCF85540)
+val DrawnSquare = Color(0xCCEB6150) // a square the user marked, as chess.com marks it
 
 @Composable
 fun ChessReviewTheme(background: String, dark: Boolean = true, content: @Composable () -> Unit) {

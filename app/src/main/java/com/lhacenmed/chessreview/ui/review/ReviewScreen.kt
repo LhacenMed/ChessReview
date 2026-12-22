@@ -68,6 +68,7 @@ import com.lhacenmed.chessreview.R
 import com.lhacenmed.chessreview.chess.Explored
 import com.lhacenmed.chessreview.games.Game
 import com.lhacenmed.chessreview.games.Library
+import com.lhacenmed.chessreview.games.Player
 import com.lhacenmed.chessreview.games.OpenGame
 import com.lhacenmed.chessreview.look.rememberBoardLook
 import com.lhacenmed.chessreview.review.Eval
@@ -124,6 +125,7 @@ class ReviewActions(
     val analyse: (index: Int, flipped: Boolean, tried: List<Explored>) -> Unit,
     val evaluate: suspend (Explored) -> PositionEval, val warmUp: suspend () -> Unit, val release: () -> Unit,
     val say: (String) -> Unit, val quiet: () -> Unit,
+    val openPlayer: (String) -> Unit, // their profile
 )
 
 /** A game's review: the engine going over it, then the report, then the moves one by one. index: the position the moves
@@ -287,8 +289,8 @@ private fun Summary(open: OpenGame, report: GameReport, index: Int, flipped: Boo
         Column(Modifier.widthIn(max = 600.dp).padding(horizontal = 12.dp).padding(bottom = 16.dp)) {
             CoachBubble(report.summary, Modifier.padding(top = 4.dp), margin = 0.dp)
             EvalGraph(report, Modifier.padding(top = 16.dp), drawn, goTo)
-            Sides({ Name(library, game, game.white) }, { Name(library, game, game.black) }, top = 14)
-            Sides({ Portrait(library, game, game.white, Color.White) }, { Portrait(library, game, game.black, Color.Black) }, "Players", top = 6)
+            Sides({ Name(library, game, game.white, actions.openPlayer) }, { Name(library, game, game.black, actions.openPlayer) }, top = 14)
+            Sides({ Portrait(library, game, game.white, Color.White, actions.openPlayer) }, { Portrait(library, game, game.black, Color.Black, actions.openPlayer) }, "Players", top = 6)
             Sides({ Figure("%.1f".format(report.white.accuracy), true) }, { Figure("%.1f".format(report.black.accuracy), false) }, "Accuracy", top = 12)
             Divider(Modifier.padding(vertical = 14.dp))
             for (verdict in MoveClass.entries) {
@@ -340,9 +342,9 @@ private fun Sides(white: @Composable () -> Unit, black: @Composable () -> Unit, 
 }
 
 @Composable
-private fun Name(library: Library, game: Game, name: String) {
+private fun Name(library: Library, game: Game, name: String, open: (String) -> Unit) {
     val player = rememberPlayer(library, name, game)
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.profile(player, open), verticalAlignment = Alignment.CenterVertically) {
         MemberBadge(player, Modifier.padding(end = 4.dp))
         Text(name, style = Type.strong, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         Flair(player)
@@ -350,10 +352,14 @@ private fun Name(library: Library, game: Game, name: String) {
 }
 
 @Composable
-private fun Portrait(library: Library, game: Game, name: String, frame: Color) {
+private fun Portrait(library: Library, game: Game, name: String, frame: Color, open: (String) -> Unit) {
     val player = rememberPlayer(library, name, game)
-    Box(Modifier.clip(Corners.large).background(frame).padding(4.dp)) { Avatar(player?.avatar, 72.dp) }
+    Box(Modifier.clip(Corners.large).profile(player, open).background(frame).padding(4.dp)) { Avatar(player?.avatar, 72.dp) }
 }
+
+/** Leads to the player's profile, as tapping a player does on chess.com: only for someone there is one of. */
+private fun Modifier.profile(player: Player?, open: (String) -> Unit) =
+    if (player == null) this else clickable(onClickLabel = "Profile") { open(player.username) }
 
 @Composable
 private fun Figure(text: String, white: Boolean) {
