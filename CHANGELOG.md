@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-22
+
+### Added
+
+- A Play tab: play Stockfish bots, or a friend in person, with clocks, hints and an evaluation bar.
+- Player profiles, opened from a name or a picture, and a search for players.
+- Draw your own arrows and highlights on the board, as on Chess.com; each position keeps its own.
+- The back gesture shows the page below as you swipe, as Android does.
+- Back on another tab goes to Home, and tapping the open tab takes its page back to the top.
+
+### Changed
+
+- Move badges, board animations and capture hints now look and move as they do on Chess.com.
+- Theme pictures unpack faster.
+
 ## [1.3.0] - 2026-12-18
 
 ### Added

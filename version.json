@@ -1,6 +1,6 @@
 {
-  "versionCode": 103009000,
-  "versionName": "1.3.0",
-  "apkUrl": "https://github.com/LhacenMed/ChessReview/releases/download/v1.3.0/chessreview-1.3.0-release-arm64-v8a.apk",
-  "notes": "### Added\n\n- An Analysis tab: paste a PGN or FEN, set up a position, start anew, pick a game or go on with an earlier analysis.\n- The board reader reads boards seen through the camera and in photos, also tilted.\n- \"Reviewing as\" chooses whose key moves a review stops at: yours, White's, Black's or both.\n- \"Arrows\" chooses the coach's arrows, the best move, both or none, and a button flips the board in a review.\n\n### Changed\n\n- One look for all screens, dialogs, buttons and texts.\n- The game history holds only the linked account's games; pasted games are saved analyses.\n\n### Fixed\n\n- A pasted game between other players was reviewed as if you had played Black.\n- Long titles and the actions next to them no longer get in each other's way."
+  "versionCode": 104009000,
+  "versionName": "1.4.0",
+  "apkUrl": "https://github.com/LhacenMed/ChessReview/releases/download/v1.4.0/chessreview-1.4.0-release-arm64-v8a.apk",
+  "notes": "### Added\n\n- A Play tab: play Stockfish bots, or a friend in person, with clocks, hints and an evaluation bar.\n- Player profiles, opened from a name or a picture, and a search for players.\n- Draw your own arrows and highlights on the board, as on Chess.com; each position keeps its own.\n- The back gesture shows the page below as you swipe, as Android does.\n- Back on another tab goes to Home, and tapping the open tab takes its page back to the top.\n\n### Changed\n\n- Move badges, board animations and capture hints now look and move as they do on Chess.com.\n- Theme pictures unpack faster."
 }
