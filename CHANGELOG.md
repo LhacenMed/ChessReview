@@ -6,6 +6,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-23
+
+### Added
+
+- Verdicts know the players' ratings: Great is for moves few players at your level find, and Tricky for traps players at your opponent's level fall for.
+- The coach names the tactic of a move (fork, pin, skewer, back-rank mate and more) and says when a move was hard to find, or what most players at that level play.
+- All of Chess.com's piece animations: None, Slow, Medium, Fast, Dynamic and Playful.
+- An "Expressive motion" setting for Material 3 Expressive springs on pages, transitions and pieces.
+
+### Changed
+
+- The reply arrow is blue on a green square when it shows your chance, and red when it shows the opponent's.
+- The Great and Brilliant animation shows the badge itself from start to end.
+- The board waiting for a review faces your side.
+- The trail behind a moving piece starts at its square and scales with distance and speed, as on Chess.com.
+
+### Fixed
+
+- In a floating window, a band of empty space no longer hides the bottom of the page above the tabs.
+
 ## [1.4.0] - 2026-12-22
 
 ### Added

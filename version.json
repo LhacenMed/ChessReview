@@ -1,6 +1,6 @@
 {
-  "versionCode": 104009000,
-  "versionName": "1.4.0",
-  "apkUrl": "https://github.com/LhacenMed/ChessReview/releases/download/v1.4.0/chessreview-1.4.0-release-arm64-v8a.apk",
-  "notes": "### Added\n\n- A Play tab: play Stockfish bots, or a friend in person, with clocks, hints and an evaluation bar.\n- Player profiles, opened from a name or a picture, and a search for players.\n- Draw your own arrows and highlights on the board, as on Chess.com; each position keeps its own.\n- The back gesture shows the page below as you swipe, as Android does.\n- Back on another tab goes to Home, and tapping the open tab takes its page back to the top.\n\n### Changed\n\n- Move badges, board animations and capture hints now look and move as they do on Chess.com.\n- Theme pictures unpack faster."
+  "versionCode": 105009000,
+  "versionName": "1.5.0",
+  "apkUrl": "https://github.com/LhacenMed/ChessReview/releases/download/v1.5.0/chessreview-1.5.0-release-arm64-v8a.apk",
+  "notes": "### Added\n\n- Verdicts know the players' ratings: Great is for moves few players at your level find, and Tricky for traps players at your opponent's level fall for.\n- The coach names the tactic of a move (fork, pin, skewer, back-rank mate and more) and says when a move was hard to find, or what most players at that level play.\n- All of Chess.com's piece animations: None, Slow, Medium, Fast, Dynamic and Playful.\n- An \"Expressive motion\" setting for Material 3 Expressive springs on pages, transitions and pieces.\n\n### Changed\n\n- The reply arrow is blue on a green square when it shows your chance, and red when it shows the opponent's.\n- The Great and Brilliant animation shows the badge itself from start to end.\n- The board waiting for a review faces your side.\n- The trail behind a moving piece starts at its square and scales with distance and speed, as on Chess.com.\n\n### Fixed\n\n- In a floating window, a band of empty space no longer hides the bottom of the page above the tabs."
 }
