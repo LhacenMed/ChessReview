@@ -140,25 +140,27 @@ private val LOOKS = mapOf(
 )
 
 val ArrowKind.color get() = when (this) {
-    ArrowKind.BEST -> Color(0xCC9FD23C)
+    ArrowKind.BEST -> Color(0xCC9CCC4F) // as Chess.com draws them, measured over both colours of square
     ArrowKind.IDEA -> Color(0xCCFFAA00)
-    ArrowKind.REPLY -> Color(0xCCF8553F)
+    ArrowKind.REPLY -> Color(0xCC38B6F5)
+    ArrowKind.THREAT -> Color(0xCCF8553F)
     ArrowKind.TEST -> Color.Red
     ArrowKind.NEXT -> Color(0xE65BC0EF)
 }
 val ReplySquare = Color(0xE6FFB428)
+val ChanceSquare = Color(0xE6A6CD47) // where the user's answer to the opponent's mistake goes, as Chess.com marks it under the blue arrow
 val TargetSquare = Color(0xCCF85540)
 val DrawnSquare = Color(0xCCEB6150) // a square the user marked, as chess.com marks it
 
 @Composable
-fun ChessReviewTheme(background: String, dark: Boolean = true, content: @Composable () -> Unit) {
+fun ChessReviewTheme(background: String, dark: Boolean = true, expressive: Boolean = false, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val chosen = remember(background, dark) { paletteOf(context, background, dark) }
     val base = if (chosen.light) lightColorScheme() else darkColorScheme()
     MaterialTheme(
         typography = Type.material,
         shapes = Corners.material,
-        motionScheme = MotionScheme.expressive(), // the springs every animation takes
+        motionScheme = if (expressive) MotionScheme.expressive() else MotionScheme.standard(), // the springs every animation takes
         colorScheme = base.copy(
             primary = Green, onPrimary = Color.White, background = chosen.bottom, onBackground = chosen.textPrimary,
             surface = chosen.bar, onSurface = chosen.textPrimary, surfaceVariant = chosen.raised, onSurfaceVariant = chosen.textSecondary,

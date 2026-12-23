@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp" android:height="36dp" android:viewportWidth="36" android:viewportHeight="36">
+    <!-- badge_great without its disc: what the Great/Brilliant show draws over the square before it becomes the badge. -->
+    <group android:translateX="-5.2333" android:translateY="41.7833" android:scaleX="0.003796" android:scaleY="-0.003796">
+        <path android:fillColor="#000000" android:fillAlpha="0.30" android:pathData="M5544 8958 c-97 -112 -114 -176 -80 -304 28 -99 49 -1053 59 -2619 3 -459 4 -482 24 -526 38 -85 28 -84 563 -87 465 -2 465 -2 510 20 34 17 51 35 69 71 23 47 23 47 32 1020 8 974 24 1914 35 2017 3 30 12 82 20 115 25 108 20 145 -31 225 -25 38 -54 74 -65 80 -12 6 -216 10 -568 10 -549 0 -549 0 -568 -22z M5606 4730 c-39 -12 -66 -38 -87 -85 -29 -67 -13 -1002 18 -1061 15 -28 33 -45 54 -53 45 -15 1013 -15 1058 0 23 8 39 25 59 63 27 51 27 51 33 516 7 507 6 527 -46 587 l-33 38 -513 2 c-283 1 -527 -2 -543 -7z" />
+    </group>
+    <group android:translateX="-5.2333" android:translateY="40.6333" android:scaleX="0.003796" android:scaleY="-0.003796">
+        <path android:fillColor="#FFFFFF" android:pathData="M5544 8958 c-97 -112 -114 -176 -80 -304 28 -99 49 -1053 59 -2619 3 -459 4 -482 24 -526 38 -85 28 -84 563 -87 465 -2 465 -2 510 20 34 17 51 35 69 71 23 47 23 47 32 1020 8 974 24 1914 35 2017 3 30 12 82 20 115 25 108 20 145 -31 225 -25 38 -54 74 -65 80 -12 6 -216 10 -568 10 -549 0 -549 0 -568 -22z M5606 4730 c-39 -12 -66 -38 -87 -85 -29 -67 -13 -1002 18 -1061 15 -28 33 -45 54 -53 45 -15 1013 -15 1058 0 23 8 39 25 59 63 27 51 27 51 33 516 7 507 6 527 -46 587 l-33 38 -513 2 c-283 1 -527 -2 -543 -7z" />
+    </group>
+</vector>

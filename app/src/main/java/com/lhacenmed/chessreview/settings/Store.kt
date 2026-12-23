@@ -45,7 +45,8 @@ data class Settings(
     val coordinates: Boolean = true,
     val legalMoves: Boolean = true, // dots where a picked piece can go
     val highlightLastMove: Boolean = true,
-    val animation: Int = 200, // milliseconds a piece takes to its square; 0: at once
+    val animation: String = DYNAMIC, // how pieces move, as chess.com names its piece animations: see PIECE_ANIMATIONS
+    val expressive: Boolean = false, // Material 3 Expressive springs for pages, transitions and pieces, not the standard ones
     // Game review
     val depth: Int = STANDARD, // nodes searched per position
     val bestArrows: Boolean = true,
@@ -123,7 +124,7 @@ class Store(private val context: Context) {
             for (part in Part.entries) putString("look ${part.folder}", settings[part])
             putBoolean("soundOn", settings.soundOn)
             putBoolean("coordinates", settings.coordinates); putBoolean("legalMoves", settings.legalMoves)
-            putBoolean("highlightLastMove", settings.highlightLastMove); putInt("animation", settings.animation)
+            putBoolean("highlightLastMove", settings.highlightLastMove); putString("pieceAnimation", settings.animation); putBoolean("expressive", settings.expressive)
             putInt("depth", settings.depth); putBoolean("bestArrows", settings.bestArrows); putBoolean("coachArrows", settings.coachArrows)
             putString("keyMoves", settings.keyMoves); putStringSet("sides", settings.sides.mapTo(mutableSetOf()) { (url, side) -> "$side$url" }); putBoolean("badges", settings.badges); putBoolean("evalBar", settings.evalBar); putBoolean("evalBeside", settings.evalBeside)
             putBoolean("autoplay", settings.autoplay); putInt("autoplayDelay", settings.autoplayDelay)
@@ -148,7 +149,8 @@ class Store(private val context: Context) {
             coachImage = text("coachImage", default.coachImage).takeIf { "levy" !in it }.orEmpty(),
             soundOn = prefs.getBoolean("soundOn", prefs.getString("sounds", null) != ""),
             coordinates = prefs.getBoolean("coordinates", true), legalMoves = prefs.getBoolean("legalMoves", true),
-            highlightLastMove = prefs.getBoolean("highlightLastMove", true), animation = prefs.getInt("animation", default.animation),
+            highlightLastMove = prefs.getBoolean("highlightLastMove", true), animation = prefs.getString("pieceAnimation", null) ?: when (prefs.getInt("animation", 200)) { 0 -> "none"; 120 -> "fast"; 350 -> "slow"; else -> DYNAMIC },
+            expressive = prefs.getBoolean("expressive", false),
             depth = prefs.getInt("depth", default.depth), bestArrows = prefs.getBoolean("bestArrows", true),
             coachArrows = prefs.getBoolean("coachArrows", true), keyMoves = text("keyMoves", default.keyMoves),
             sides = prefs.getStringSet("sides", null).orEmpty().associate { it.drop(1) to it.first() },
@@ -227,3 +229,12 @@ internal fun read(json: JSONObject, before: Explored? = null): Explored {
     return explore(json.getString("fen"), field("move"), field("san"), (0 until marked.length()).map { marked.getInt(it) }.toSet(),
         before.takeUnless { json.isNull("move") })
 }
+
+const val DYNAMIC = "dynamic"
+const val PLAYFUL = "playful"
+
+/**
+ * Chess.com's piece animations, by their names there, with the milliseconds a piece takes: Dynamic adds a trail, ripples
+ * and the rest; Playful times each move by its length, 80 to 200 ms, which the board works out (200 keeps its clock in ms).
+ */
+val PIECE_ANIMATIONS = listOf("none" to 0, "slow" to 500, "medium" to 180, "fast" to 100, DYNAMIC to 180, PLAYFUL to 200)

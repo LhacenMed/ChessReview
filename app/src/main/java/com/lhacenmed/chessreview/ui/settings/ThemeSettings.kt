@@ -101,6 +101,8 @@ import com.lhacenmed.chessreview.review.Arrow
 import com.lhacenmed.chessreview.review.ArrowKind
 import com.lhacenmed.chessreview.review.fromSquare
 import com.lhacenmed.chessreview.review.toSquare
+import com.lhacenmed.chessreview.settings.DYNAMIC
+import com.lhacenmed.chessreview.settings.PLAYFUL
 import com.lhacenmed.chessreview.settings.Settings
 import com.lhacenmed.chessreview.sound.Sound
 import com.lhacenmed.chessreview.sound.Sounds
@@ -195,7 +197,7 @@ fun ThemeSettings(settings: Settings, change: Change, sounds: Sounds, follow: (B
 
 private const val SETTING_UP = 250L // milliseconds the position stands before its move
 private val OPENED by lazy { play(explore(Sample.START.fen), "e2e4") }
-private fun BoardLook.bare() = BoardLook(theme, pieces, coordinates = false, legalMoves = false, animation = animation)
+private fun BoardLook.bare() = BoardLook(theme, pieces, coordinates = false, legalMoves = false, animation = animation, expressive = expressive)
 
 /** Each tab is as wide as its word, over a line that the chosen one's stands on. */
 @Composable
@@ -378,7 +380,8 @@ private fun More(settings: Settings, change: Change, follow: (Boolean) -> Unit) 
             Toggle("Coordinates", settings.coordinates) { on -> change { it.copy(coordinates = on) } }
             Toggle("Legal moves", settings.legalMoves, "Dots where a picked piece can go") { on -> change { it.copy(legalMoves = on) } }
             Toggle("Last move", settings.highlightLastMove, "Tint the squares it went between") { on -> change { it.copy(highlightLastMove = on) } }
-            Choice("Piece animation", listOf(0 to "None", 120 to "Fast", 200 to "Normal", 350 to "Slow"), settings.animation) { value -> change { it.copy(animation = value) } }
+            Choice("Piece animations", listOf("none" to "None", "slow" to "Slow", "medium" to "Medium", "fast" to "Fast", DYNAMIC to "Dynamic", PLAYFUL to "Playful"), settings.animation) { value -> change { it.copy(animation = value) } }
+            Toggle("Expressive motion", settings.expressive, "Material 3 Expressive springs for pages, transitions and pieces") { on -> change { it.copy(expressive = on) } }
         }
     }
 }

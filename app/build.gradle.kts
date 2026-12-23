@@ -167,6 +167,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.work.runtime)
     implementation(libs.firebase.messaging)
+    implementation(libs.onnxruntime.android) // runs Maia-2, see engine/Maia.kt
     testImplementation(libs.junit)
     testImplementation(libs.json) // Android's own is not there in unit tests
 }

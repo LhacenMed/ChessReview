@@ -85,6 +85,12 @@ fun idea(position: Explored, next: Explored, eval: Eval?, line: List<String>): I
         }
         if (gain >= 1 && !retaking) return Idea("take", "takes", a(taken), listOf(to), 28) // but not for good
     }
+    // Out of check comes first: whatever else the move does, it answers the check.
+    if (position.check && kind == 'k' && taken == null) return Idea("get", "gets", "the king out of check", weight = 10)
+    if (position.check && taken == null) {
+        val checker = grid.attackers(grid.king(white), !white).singleOrNull()?.let { grid.at[it] }
+        return Idea("block", "blocks", "the check" + (checker?.let { " from the ${name(it)}" } ?: ""), listOf(to), 34)
+    }
     val fork = forked(after, to)
     if (fork.size >= 2) {
         val worst = fork.sortedByDescending { Grid.value(after.at[it]!!) }.take(2)
@@ -117,9 +123,6 @@ fun idea(position: Explored, next: Explored, eval: Eval?, line: List<String>): I
         return Idea("defend", "defends", "${a(grid.at[saved]!!)} that was under attack", listOf(saved), 40)
     }
     if (kind == 'k' && kotlin.math.abs(from - to) == 2) return Idea("castle", "castles", "to bring the king to safety and the rook into play", weight = 26)
-    if (position.check) {
-        return if (kind == 'k') Idea("get", "gets", "the king out of check", weight = 10) else Idea("block", "blocks", "the check", listOf(to), 10)
-    }
     if (next.check) return Idea("check", "checks", "the king, which has to be answered", listOf(after.king(!white)), 24)
 
     val towardCenter = after.attacksFrom(to).filter { it in CENTER }

@@ -4,6 +4,7 @@ import com.lhacenmed.chessreview.chess.Explored
 import com.lhacenmed.chessreview.chess.ParsedGame
 import com.lhacenmed.chessreview.chess.parsePgn
 import com.lhacenmed.chessreview.engine.EngineNetwork
+import com.lhacenmed.chessreview.engine.Maia
 import com.lhacenmed.chessreview.engine.NetworkState
 import com.lhacenmed.chessreview.engine.threadsFor
 import com.lhacenmed.chessreview.review.GameReport
@@ -13,6 +14,7 @@ import com.lhacenmed.chessreview.review.report
 import com.lhacenmed.chessreview.settings.Store
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The game opened from the list. parsed: null while it loads; progress: 0 to 1 while the engine goes over it;
  *  ratingChanges: White's and Black's, null where not known; glance: a quick look at a game that has no report yet;
@@ -31,7 +34,12 @@ data class OpenGame(
 )
 
 /** One opened game and its review. It lives with the app, so turning the phone does not stop a review. */
-class Reviews(private val library: Library, private val store: Store, private val reviewer: Reviewer, private val network: EngineNetwork, private val scope: CoroutineScope) {
+class Reviews(
+    private val library: Library, private val store: Store, private val reviewer: Reviewer, private val network: EngineNetwork, private val scope: CoroutineScope,
+    private val maiaNetwork: EngineNetwork, // Maia-2's, loaded the first time a game is opened or reviewed
+) {
+    private var maia: Maia? = null
+    private var humansOf: Pair<String, List<Map<String, Float>>>? = null // the last game's, by its address
     private val _open = MutableStateFlow<OpenGame?>(null)
     val open: StateFlow<OpenGame?> = _open
     private var work: Job? = null
@@ -52,6 +60,10 @@ class Reviews(private val library: Library, private val store: Store, private va
                 val parsed = parsePgn(pgn)
                 val made = library.review(url, store.settings.value.depth)?.takeIf { it.second.size == parsed.positions.size }
                 _open.value = OpenGame(url, game, parsed, pgn, library.ratingChange(game, true, ask = false) to library.ratingChange(game, false, ask = false), made?.let { report(parsed.positions, it.second, game.result) }, depth = made?.first)
+                // Then the verdicts that need Maia-2, which takes a moment more.
+                if (made != null) humans(url, parsed.positions, game).takeIf { it.isNotEmpty() }?.let { humans ->
+                    _open.update { if (it?.url == url && it.depth == made.first) it.copy(report = report(parsed.positions, made.second, game.result, humans)) else it }
+                }
                 // Not part of this work, which a review cancels: it may have to be asked for.
                 scope.launch {
                     val changes = library.ratingChange(game, true) to library.ratingChange(game, false)
@@ -116,7 +128,7 @@ class Reviews(private val library: Library, private val store: Store, private va
                         partial = null
                     }
                 }
-                val report = report(parsed.positions, evals, game.result)
+                val report = report(parsed.positions, evals, game.result, humans(open.url, parsed.positions, game))
                 ensureActive()
                 change { it.copy(report = report, depth = depth, progress = null) }
             } catch (cancelled: CancellationException) {
@@ -136,6 +148,18 @@ class Reviews(private val library: Library, private val store: Store, private va
 
     /** Starts the engine, for the first move tried not to wait for it. */
     suspend fun warmUp() { if (network.state.value == NetworkState.Ready) reviewer.evaluate(emptyList(), 0, threadsFor(store.settings.value.power)) }
+
+    /** What players of the game's ratings play in each of its positions, as Maia-2 has it; empty while its network is not
+     *  here, which this starts loading. */
+    private suspend fun humans(url: String, positions: List<Explored>, game: Game): List<Map<String, Float>> {
+        humansOf?.takeIf { it.first == url }?.let { return it.second }
+        if (maiaNetwork.state.value != NetworkState.Ready) { maiaNetwork.load(); return emptyList() }
+        return withContext(Dispatchers.Default) {
+            val maia = maia ?: Maia(maiaNetwork.file).also { maia = it }
+            maia.chances(positions.map { val white = it.whiteToMove
+                Maia.Asked(it, if (white) game.whiteRating else game.blackRating, if (white) game.blackRating else game.whiteRating) })
+        }.also { humansOf = url to it }
+    }
 
     /** No review is on screen: the engine goes, after what it is doing. */
     fun release() = reviewer.release()

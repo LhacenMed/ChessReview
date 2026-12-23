@@ -25,11 +25,14 @@ enum class MoveClass(val title: String, val said: String) {
 
 /**
  * A played move with all its verdict needs. before: the engine's view of the position it was played in; after: of the
- * one it led to; earlier: of the one before the opponent's last move, null at the start of what is known.
+ * one it led to; earlier: of the one before the opponent's last move, null at the start of what is known. human: how
+ * often players of the mover's rating play each move there, and replies: the opponent's in the position it led to, as
+ * Maia-2 has it; null where the ratings or Maia-2 are not there, and the verdicts go by the engine alone.
  */
 class Played(
     val position: Explored, val next: Explored, val before: PositionEval, val after: PositionEval,
     val earlier: PositionEval?, val book: Boolean,
+    val human: Map<String, Float>? = null, val replies: Map<String, Float>? = null,
 ) {
     val uci = next.move!!
     val white = position.whiteToMove
@@ -42,7 +45,16 @@ class Played(
     val recaptures = recaptures(position, uci)
     /** Every other move is clearly worse. */
     val only = isBest && before.lines.getOrNull(1)?.let { before.eval.expected(white) - it.eval.expected(white) >= ONLY_MOVE } == true
+    /** Few players of the mover's rating would play it. */
+    val hardToFind get() = (human?.get(uci) ?: 1f) < HARD_TO_FIND
+    /** Players of the mover's rating mostly play it: the move they would choose first. */
+    val usual get() = human?.maxByOrNull { it.value }?.let { it.key == uci && it.value >= USUAL } == true
 }
+
+// As Maia-2 has it, for players of the mover's rating.
+internal const val HARD_TO_FIND = 0.25f // play it less often than this
+private const val USUAL = 0.35f // their first choice, and at least this often
+private const val MISSED_MOSTLY = 0.5f // the opponent finds the answer less often than this
 
 // Expected points lost, see docs/MOVES.md.
 private const val EXCELLENT_BELOW = 0.02
@@ -57,12 +69,12 @@ private const val NOT_BAD = 0.45
 
 fun classify(played: Played): MoveClass = with(played) {
     if (position.legalMoves.size == 1) return MoveClass.FORCED
-    if (next.gameOver?.reason == "checkmate") return MoveClass.BEST
+    if (next.gameOver?.reason == "checkmate") return if (punishes(this)) MoveClass.GREAT else MoveClass.BEST
     if (book && loss < INACCURACY_BELOW && !letsMateIn(this)) return MoveClass.BOOK // the list has bad openings too
     val kept = after.eval.expected(white)
     if (loss < EXCELLENT_BELOW && !letsMateIn(this)) {
         if (isBrilliant(this, kept)) return MoveClass.BRILLIANT
-        if (isBest && isGreat(this, kept)) return MoveClass.GREAT
+        if (isBest && (punishes(this) || isGreat(this, kept)) && hardToSee(this)) return MoveClass.GREAT
         return if (isBest) MoveClass.BEST else MoveClass.EXCELLENT
     }
     val plain = when {
@@ -74,6 +86,13 @@ fun classify(played: Played): MoveClass = with(played) {
     if (loss >= INACCURACY_BELOW && isMiss(this, kept)) return MoveClass.MISS
     if (!plain.bad || plain == MoveClass.INACCURACY) if (isTricky(this)) return MoveClass.TRICKY
     return plain
+}
+
+/** Great is for a move hard to find, as Chess.com has it: one that few players of the mover's rating would play, and
+ *  for making the opponent pay, one that at least half of them would miss. A mate is always found worth it. */
+private fun hardToSee(played: Played): Boolean = with(played) {
+    val chance = human?.get(uci) ?: return true
+    return if (only && !punishes(this)) chance < HARD_TO_FIND else chance < MISSED_MOSTLY
 }
 
 /** Walking into a mate that was not there, or was far off, costs a lost side few points, yet is never a good move. */
@@ -129,6 +148,14 @@ private fun isGreat(played: Played, kept: Double): Boolean = with(played) {
     return !free
 }
 
+/** The only move that makes the opponent pay for the mistake they just made, as Chess.com calls it great: taking
+ *  what they left loose, where every other move gives most of it back, or giving the mate they walked into. */
+private fun punishes(played: Played): Boolean = with(played) {
+    if (opponentLost < INACCURACY_BELOW || !isBest || position.check) return false
+    if (next.gameOver?.reason == "checkmate") return true // there may be another mate: finding one is what counts
+    return grid.at[toSquare(uci)] != null && !recaptures && only
+}
+
 /** The opponent had just erred, or mate was there, and the chance is gone without the move costing more than that. */
 private fun isMiss(played: Played, kept: Double): Boolean = with(played) {
     if (before.eval.mateFor(white) != null && kept >= 0.5) return true
@@ -140,6 +167,8 @@ private fun isMiss(played: Played, kept: Double): Boolean = with(played) {
 private fun isTricky(played: Played): Boolean = with(played) {
     if (recaptures || position.check || after.eval.expected(white) < NOT_BAD) return false
     val best = before.best ?: return false
+    // Hard to meet for the opponent's rating: most of them miss the answer.
+    if ((after.best?.let { replies?.get(it) } ?: 0f) >= MISSED_MOSTLY) return false
     return isThreat(position, next, grid, gridAfter, uci) && play(position, best).let { better ->
         !isThreat(position, better, grid, Grid(better.fen), best)
     }

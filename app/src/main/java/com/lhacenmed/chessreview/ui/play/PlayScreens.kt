@@ -376,7 +376,7 @@ fun PlayScreen(state: MatchState?, match: Match, settings: Settings, change: Cha
     // What the engine shows, where the player asked for it: only on the latest position, while it is theirs to play.
     val arrows = buildList {
         if (yours && settings.playSuggestions) help?.eval?.best?.let { add(Arrow(fromSquare(it), toSquare(it), ArrowKind.BEST)) }
-        if (yours && settings.playThreats) help?.threat?.let { add(Arrow(fromSquare(it), toSquare(it), ArrowKind.REPLY)) }
+        if (yours && settings.playThreats) help?.threat?.let { add(Arrow(fromSquare(it), toSquare(it), ArrowKind.THREAT)) }
     }
     val feedback = if (!bot || !settings.playFeedback || state.at == 0 || setup.bot == (if (state.line[state.at - 1].whiteToMove) 'w' else 'b')) null
         else position.move?.let { move ->

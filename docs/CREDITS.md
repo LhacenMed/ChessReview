@@ -15,6 +15,8 @@ Chess Review's own code is under the [GNU GPL, version 3](../LICENSE). What foll
 | Flags | lipis/flag-icons | MIT (`licenses/flag-icons.txt`) |
 | The pawn of the app's icon and name, and of players without a picture (`ic_launcher_*.xml`, `logo_pawn.xml`, `avatar_pawn.xml`) the membership badges (`member_*.xml`) and the profile's badges, puzzle tiers, leagues, rating icons and pin (`role_*.xml`, `tier_*.xml`, `league_*.xml`, `stat_*.xml`, `ic_place.xml`) | Chess.com's logo and icons | Theirs: for personal use only |
 | Montserrat | The Montserrat Project Authors | OFL 1.1 (`licenses/montserrat.txt`) |
+| Maia-2, the network that says what players of a rating play (downloaded, made by `scripts/maia2-onnx.py`) | CSSLab, University of Toronto | MIT (`licenses/maia2.txt`) |
+| ONNX Runtime, which runs Maia-2 | Microsoft | MIT (`licenses/onnxruntime.txt`) |
 
 Chess Review is an independent project. It is not affiliated with, endorsed by or sponsored by Chess.com or any other chess
 platform. Names and artwork belong to their owners.

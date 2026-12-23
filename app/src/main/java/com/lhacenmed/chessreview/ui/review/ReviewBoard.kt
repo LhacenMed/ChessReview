@@ -40,6 +40,7 @@ import com.lhacenmed.chessreview.review.ideaOf
 import com.lhacenmed.chessreview.review.line as written
 import com.lhacenmed.chessreview.review.over
 import com.lhacenmed.chessreview.review.toSquare
+import com.lhacenmed.chessreview.settings.PIECE_ANIMATIONS
 import com.lhacenmed.chessreview.settings.Settings
 import com.lhacenmed.chessreview.sound.Sound
 import com.lhacenmed.chessreview.sound.Sounds
@@ -58,6 +59,7 @@ import com.lhacenmed.chessreview.ui.design.BarItem
 import com.lhacenmed.chessreview.ui.design.IconAction
 import com.lhacenmed.chessreview.ui.design.PrimaryButton
 import com.lhacenmed.chessreview.ui.design.ReplySquare
+import com.lhacenmed.chessreview.ui.design.ChanceSquare
 import com.lhacenmed.chessreview.ui.design.StepAction
 import com.lhacenmed.chessreview.ui.design.TargetSquare
 import com.lhacenmed.chessreview.ui.design.TopBar
@@ -176,7 +178,7 @@ fun ReviewBoard(open: OpenGame, report: GameReport, side: Boolean?, flipped: Boo
         val to = heading.value ?: return@LaunchedEffect
         if (to <= index) { heading.value = null; return@LaunchedEffect }
         // Quick while there is far to go, and slower as it arrives.
-        delay((PLAY_ON_MS / (to - index)).coerceIn(STEP_LEAST_MS, maxOf(STEP_LEAST_MS, minOf(STEP_MOST_MS, settings.animation + 60))).toLong())
+        delay((PLAY_ON_MS / (to - index)).coerceIn(STEP_LEAST_MS, maxOf(STEP_LEAST_MS, minOf(STEP_MOST_MS, (PIECE_ANIMATIONS.toMap()[settings.animation] ?: 180) + 60))).toLong())
         goTo(index + 1)
     }
     val onTheWay = heading.value.let { it != null && it > index }
@@ -210,11 +212,13 @@ fun ReviewBoard(open: OpenGame, report: GameReport, side: Boolean?, flipped: Boo
         aside == null && move == null -> Marks()
         else -> { // a move has the same arrows whether it was played or is tried, and one that is tried the answer to it too
             val wrong = aside != null && aside.quiz == aside.at - 1 && verdict?.bad == true // what was better is still asked for
+            val yours = shown.whiteToMove != (side ?: !flipped) // the user made this move: an answer that punishes it threatens them
             val arrows = advice?.arrows.orEmpty().filter { if (it.kind == ArrowKind.BEST) settings.bestArrows && !wrong else settings.coachArrows }
+                .map { if (it.kind == ArrowKind.REPLY && yours) it.copy(kind = ArrowKind.THREAT) else it }
             val answer = evalOf(shown)?.best?.takeIf { aside != null && judged != null && settings.bestArrows }?.let { Arrow(fromSquare(it), toSquare(it), ArrowKind.NEXT) }
             Marks(
                 moveTint(shown.move, verdict, look.theme) + advice?.takeIf { settings.coachArrows }?.let { said ->
-                    said.targets.associateWith { TargetSquare } + listOfNotNull(said.replySquare).associateWith { ReplySquare }
+                    said.targets.associateWith { TargetSquare } + listOfNotNull(said.replySquare).associateWith { if (yours) ReplySquare else ChanceSquare }
                 }.orEmpty(),
                 arrows + listOfNotNull(answer?.takeIf { arrows.none { arrow -> arrow.from == it.from && arrow.to == it.to } }),
                 (toSquare(shown.move!!) to verdict).takeIf { settings.badges && !failed },

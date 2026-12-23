@@ -180,7 +180,7 @@ fun ReviewScreen(open: OpenGame, index: Int, goTo: (Int) -> Unit, settings: Sett
             else fadeIn(motion.defaultEffectsSpec()) togetherWith fadeOut(motion.defaultEffectsSpec()) using null
         }) { stage ->
             when {
-                stage == 0 || report == null -> Analysing(open, parsed.positions, at, done, settings, actions, leaving = transition.targetState == EnterExitState.PostExit)
+                stage == 0 || report == null -> Analysing(open, parsed.positions, at, done, flipped, settings, actions, leaving = transition.targetState == EnterExitState.PostExit)
                 stage == 1 -> {
                     val drawn = remember { Animatable(if (fresh) 0f else 1f) }
                     LaunchedEffect(Unit) { drawn.animateTo(1f, spring(Spring.DampingRatioNoBouncy, GRAPH)) }
@@ -219,7 +219,7 @@ private val QUOTES = listOf(
 
 /** The engine at work: the game going by on the board, and how far it is. leaving: the report's own title is there. */
 @Composable
-private fun Analysing(open: OpenGame, positions: List<Explored>, at: Int, done: Float, settings: Settings, actions: ReviewActions, leaving: Boolean) {
+private fun Analysing(open: OpenGame, positions: List<Explored>, at: Int, done: Float, flipped: Boolean, settings: Settings, actions: ReviewActions, leaving: Boolean) {
     // Left, a review goes on for the next time; but one that was to replace another is stopped, and that shows again.
     fun leave() = if (open.report != null) actions.stop() else actions.back()
     BackHandler(enabled = !leaving, onBack = ::leave)
@@ -239,12 +239,12 @@ private fun Analysing(open: OpenGame, positions: List<Explored>, at: Int, done: 
         top = {
             if (leaving) Spacer(Modifier.height(56.dp))
             else TopBar("Game Review", ::leave) {
-                IconAction(R.drawable.ic_analysis, "Analysis board") { actions.analyse(0, false, emptyList()) }
+                IconAction(R.drawable.ic_analysis, "Analysis board") { actions.analyse(0, flipped, emptyList()) }
                 IconAction(R.drawable.ic_settings, "Review settings", onClick = actions.openSettings)
             }
         },
         note = { QUOTES[quote].let { (kind, text) -> CoachBubble(text.takeIf { speaking }, verdict = kind) } },
-        board = { ChessBoard(position.fen, false, look, marks = Marks(if (settings.highlightLastMove) moveTint(position.move, null, look.theme) else emptyMap()), check = position.check) },
+        board = { ChessBoard(position.fen, flipped, look, marks = Marks(if (settings.highlightLastMove) moveTint(position.move, null, look.theme) else emptyMap()), check = position.check) },
         below = {},
         bottom = {
             if (engineReady()) Progress(done) { actions.stop(); if (open.report == null) actions.back() }

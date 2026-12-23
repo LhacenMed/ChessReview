@@ -1,5 +1,13 @@
 package com.lhacenmed.chessreview.ui.board
 
+import androidx.compose.ui.graphics.drawscope.rotate
+import kotlin.math.PI
+import kotlin.math.pow
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.atan2
+import kotlin.math.hypot
+import com.lhacenmed.chessreview.settings.PLAYFUL
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -56,6 +64,9 @@ import androidx.compose.ui.input.pointer.isAltPressed
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
+import com.lhacenmed.chessreview.R
+import com.lhacenmed.chessreview.settings.PIECE_ANIMATIONS
+import com.lhacenmed.chessreview.settings.DYNAMIC
 import com.lhacenmed.chessreview.review.Arrow
 import com.lhacenmed.chessreview.ui.design.DrawnSquare
 import androidx.compose.ui.res.painterResource
@@ -127,10 +138,14 @@ fun ChessBoard(
     val rubbing = remember { arrayOfNulls<Job>(1) } // a tap rubs out what was drawn, unless it leads into drawing in another colour
     val verdict = marks.badge?.second
     val badge = verdict?.let { painterResource(it.look.badge) }
+    val praiseMark = painterResource(if (verdict == MoveClass.BRILLIANT) R.drawable.mark_brilliant else R.drawable.mark_great) // the badge's own glyph, so it lands as itself
     val endings = marks.endings.mapValues { (_, ending) -> ending to ending.icon?.let { painterResource(it) } }
     val motion = remember { Motion() }
     val sideways = if (flipped) -1 else 1
-    val tempo = if (look.animation == 0) 0f else TRAVEL / look.animation // how much faster than the usual pieces go
+    val duration = PIECE_ANIMATIONS.toMap()[look.animation] ?: 180
+    val tempo = if (duration == 0) 0f else TRAVEL / duration // how much faster than the usual pieces go
+    val dynamic = look.animation == DYNAMIC // the trail, ripples, lean and the rest: chess.com's other animations only slide
+    val playful = look.animation == PLAYFUL
 
     // The last position shown, for the pieces to come from, and what was dropped on it.
     val last = remember { arrayOf<Any?>(null, null, 0L) }
@@ -145,9 +160,28 @@ fun ChessBoard(
         if (tempo > 0) motion.fly(from.map { (to, square) ->
             val still = motion.flights.firstOrNull { it.to == square && motion.now - it.began < it.lasts }
             val what = taken?.takeIf { before!![it]!!.isUpperCase() != board[to]!!.isUpperCase() }?.let { it to before!![it]!! }
-            if (dropped != null && dropped.first == square) Flight(dropped.second.at, to, motion.now, lean = dropped.second.angle, taken = what)
-            else Flight(still?.pose((motion.now - still.began) * tempo, sideways)?.at ?: squareTopLeft(square, false, 1f), to, motion.now, quick, taken = what)
+            val dusty = what != null || from.size == 2 && board[to]!!.lowercaseChar() == 'r' // a capture, or the rook of a castle
+            if (dropped != null && dropped.first == square) Flight(dropped.second.at, to, motion.now, lean = dropped.second.angle, taken = what,
+                plain = !dynamic && !playful, playful = playful, dusty = dusty)
+            else Flight(still?.pose((motion.now - still.began) * tempo, sideways)?.at ?: squareTopLeft(square, false, 1f), to, motion.now, quick, taken = what,
+                plain = !dynamic && !playful, springy = look.expressive, playful = playful, dusty = dusty)
         }) { board[it] == before?.get(it) }
+        // Playful: where the other side lands, the pieces of the side at the bottom beside it wiggle, but a king in check.
+        val ours = !flipped
+        motion.wiggles = if (!playful || quick || tempo == 0f) emptyMap() else buildMap {
+            for (to in from.keys) if (board[to]!!.isUpperCase() != ours) {
+                val lands = motion.flights.firstOrNull { it.to == to }?.let { it.began + it.landing } ?: continue
+                for (near in 0 until 64) if (board[near]?.isUpperCase() == ours && maxOf(abs(near % 8 - to % 8), abs(near / 8 - to / 8)) == 1 &&
+                    !(check && board[near]!!.lowercaseChar() == 'k')) put(near, lands)
+            }
+        }
+        if (motion.wiggles.isNotEmpty()) motion.lasting(800f)
+        // Playful: a pawn that becomes a piece rises; ours sparkles and jolts the board.
+        motion.promoted = if (!playful || quick || tempo == 0f || before == null) null
+            else from.entries.firstOrNull { (to, square) -> before[square]!! in "Pp" && board[to]!! !in "Pp" }?.let { (to, _) ->
+                Triple(to, motion.flights.firstOrNull { it.to == to }?.let { it.began + it.landing } ?: motion.now, board[to]!!.isUpperCase() == ours)
+            }
+        motion.promoted?.let { motion.lasting(it.second - motion.now + Playful.PROMOTED) }
         last[0] = board
         last[1] = null
         last[2] = clock
@@ -162,7 +196,9 @@ fun ChessBoard(
         hinted[0] = hints to board
         if (hints.isEmpty() && before.isNotEmpty()) Triple(before, on, motion.now).also { motion.lasting(HINTS_FADE) } else null
     }
-    val picked = remember(selected) { motion.lasting(300f); motion.now }
+    val picked = remember(selected) { motion.lasting(if (playful) 600f else 300f); motion.now }
+    // Playful: the pieces the picked one can take wiggle.
+    val threatened = if (playful) selected?.let { from -> legalMoves.filter { it.startsWith(squareName(from)) }.map(::toSquare).filter { board[it] != null }.toSet() }.orEmpty() else emptySet()
     val alarmed = remember(fen, check) { if (check) motion.lasting(CHECK); motion.now }
     // When the verdict came, or null where it was there from the start.
     val judging = remember(fen) { booleanArrayOf(false) }
@@ -183,9 +219,12 @@ fun ChessBoard(
     }
     LaunchedEffect(praised) { if (praised != null) onPraise(verdict!!) }
     var letGo by remember { mutableStateOf<Pair<Int, Float>?>(null) } // the square of the last drop, and when
-    motion.endless = marks.badge != null && verdict == null
+    motion.endless = marks.badge != null && verdict == null || check && playful // Playful's check breathes while it lasts
     LaunchedEffect(fen, selected, check, verdict, marks.endings, motion.endless, dragAt != null, pressed, letGo, promotions, effects.lastOrNull()) { motion.run(sideways) }
+    val rippling by rememberUpdatedState(dynamic) // read by the gesture, which outlives a composition
+    val playfulNow by rememberUpdatedState(playful)
     fun flash(square: Int, kind: Vfx) {
+        if (kind != Vfx.ILLEGAL && !rippling) return
         effects.removeAll { since(it.began) > ILLEGAL_LASTS }
         effects += Effect(square, kind, motion.now)
         motion.lasting(ILLEGAL_LASTS)
@@ -216,7 +255,15 @@ fun ChessBoard(
     val description = "Board, ${if (white) "white" else "black"} to move"
     BoxWithConstraints(modifier, propagateMinConstraints = true) {
     Canvas(
-        Modifier.fillMaxSize().semantics { contentDescription = description }.pointerInput(fen, flipped) {
+        Modifier.fillMaxSize().graphicsLayer {
+            if (!playful) return@graphicsLayer
+            val now = motion.now // read, for the board to shake as the clock runs
+            val (x, y, turn) = motion.flights.firstNotNullOfOrNull { flight ->
+                flight.taken?.takeIf { flight.playful && !flight.quick }?.let { (_, piece) -> board[flight.to]?.let { Playful.shake(now - flight.began - flight.landing, Playful.impact(piece, it)) } }
+            } ?: Triple(0f, 0f, 0f)
+            val jolt = motion.promoted?.takeIf { it.third }?.let { Playful.jolt(now - it.second - Playful.PROMOTED_IMPACT) } ?: Offset.Zero
+            translationX = (x + jolt.x) * size.width / 8; translationY = (y + jolt.y) * size.width / 8; rotationZ = turn
+        }.semantics { contentDescription = description }.pointerInput(fen, flipped) {
             awaitEachGesture {
                 val down = awaitFirstDown()
                 if (promotions.isNotEmpty()) return@awaitEachGesture dismiss()
@@ -243,7 +290,7 @@ fun ChessBoard(
                 // The places of a board that is not turned around, in squares, as squareTopLeft gives them.
                 fun fingerAt(at: Offset) = (at / side - Offset(0.5f, 0.5f)).let { if (flipped) Offset(7 - it.x, 7 - it.y) else it }
                 if (movable) { // it comes under the finger at once
-                    motion.held = Held(squareTopLeft(square, false, 1f)).also { it.finger = fingerAt(down.position) }
+                    motion.held = Held(squareTopLeft(square, false, 1f), playfulNow).also { it.finger = fingerAt(down.position) }
                     pressed = true
                 }
                 /** The piece in hand goes back to its square. */
@@ -311,7 +358,7 @@ fun ChessBoard(
                     if (!change.pressed) break
                     val at = fingerAt(change.position)
                     motion.held?.finger = at
-                    if (motion.held == null) motion.held = Held(squareTopLeft(square, false, 1f)).also { it.finger = at }
+                    if (motion.held == null) motion.held = Held(squareTopLeft(square, false, 1f), playfulNow).also { it.finger = at }
                     dragAt = change.position
                     end = change.position
                     change.consume()
@@ -348,6 +395,8 @@ fun ChessBoard(
         }
         val held = motion.held.takeIf { dragAt != null || pressed }
 
+        // Playful waits for the move to land before it shows the check.
+        val checkDelay = motion.flights.filter { it.playful && it.began == alarmed }.maxOfOrNull { it.landing } ?: 0f
         drawSquares(look.theme)
         for (square in 0 until 64) {
             val at = squareTopLeft(square, flipped, side)
@@ -355,9 +404,24 @@ fun ChessBoard(
             drawn.squares[square]?.let { drawRect(SQUARE_COLORS[it], at, squareSize) }
             pencil?.takeIf { it.from == it.to && it.from == square }?.let { drawRect(SQUARE_COLORS[it.color].copy(alpha = 0.4f), at, squareSize) }
             if (square == selected) clipRect(at.x, at.y, at.x + side, at.y + side) { // it fills the square from under the piece
-                drawCircle(look.theme.highlight, side * mix(0.2f, 0.7071f, EASE_OUT.transform((since(picked) / 200f).coerceIn(0f, 1f))), at + Offset(side / 2, side / 2))
+                drawCircle(look.theme.highlight, side * when {
+                    dynamic -> mix(0.2f, 0.7071f, EASE_OUT.transform((since(picked) / 200f).coerceIn(0f, 1f)))
+                    playful -> mix(0.375f, 0.71f, EASE_IN_OUT.transform((since(picked) / 360f).coerceIn(0f, 1f)))
+                    else -> 0.7071f
+                }, at + Offset(side / 2, side / 2))
             }
-            if (check && board[square] == (if (white) 'K' else 'k')) drawRect(CHECKED.copy(alpha = CHECKED.alpha * alarm(since(alarmed))), at, squareSize)
+            if (check && board[square] == (if (white) 'K' else 'k')) {
+                if (!playful) drawRect(CHECKED.copy(alpha = CHECKED.alpha * alarm(since(alarmed))), at, squareSize)
+                else (since(alarmed) - checkDelay).takeIf { it >= 0f }?.let { t -> // the square pops, then its red breathes
+                    scale(Playful.checkSquare(t), at + Offset(side / 2, side / 2)) {
+                        clipRect(at.x, at.y, at.x + side, at.y + side) {
+                            drawSquares(look.theme)
+                            marks.squares[square]?.let { drawRect(it, at, squareSize) }
+                            drawRect(ILLEGAL, at, squareSize, alpha = Playful.checkRed(t))
+                        }
+                    }
+                }
+            }
         }
         if (look.coordinates) drawCoordinates(look.theme, flipped, side, measurer)
         for (effect in effects) { // chess.com's: a ripple where a piece lands, a red flash where it cannot go
@@ -375,9 +439,53 @@ fun ChessBoard(
 
         // The moving pieces and the nearer ones go over the others, and what is taken under them all.
         val flights = motion.flights.associateBy { it.to }.filterValues { since(it.began) * tempo < it.lasts }
+        // Playful: the square a piece lands on pops, with a ripple in it, light on a light square and dark on a dark one.
+        for (flight in flights.values) {
+            val t = since(flight.began) - flight.landing
+            if (!flight.playful || flight.quick || t <= 0f || t >= 360f) continue
+            val at = squareTopLeft(flight.to, flipped, side)
+            val middle = at + Offset(side / 2, side / 2)
+            scale(Playful.pop(t), middle) {
+                clipRect(at.x, at.y, at.x + side, at.y + side) {
+                    drawSquares(look.theme)
+                    marks.squares[flight.to]?.let { drawRect(it, at, squareSize) }
+                    drawn.squares[flight.to]?.let { drawRect(SQUARE_COLORS[it], at, squareSize) }
+                    val (color, strength) = if (isLight(flight.to)) Color.White to 0.25f else Color.Black to 0.07f
+                    drawCircle(color, side * 0.375f * (1 + 0.8933f * t / 360f), middle, alpha = strength * (1 - CHECK_FADE.transform((t / 250f).coerceAtMost(1f))))
+                }
+            }
+        }
+        // Under the pieces, the trails of the ones that move, from the middle of the square each left to where it is.
+        for ((square, flight) in flights) {
+            val t = since(flight.began) * tempo
+            if (flight.playful) { // a streak as long as the way it came in the last 150 ms, which catches up once it is there
+                val lag = (t - flight.travel) / Playful.TRAIL
+                if (flight.quick || flight.lean != null || t <= 0f || lag >= 1f) continue
+                val now = minOf(t, flight.travel)
+                val ahead = Playful.circ(now / flight.travel)
+                val behind = Playful.circ(((now - minOf(now, Playful.TRAIL) * (1 - maxOf(0f, lag))) / flight.travel).coerceAtLeast(0f))
+                val length = hypot(flight.way.x, flight.way.y)
+                val cut = minOf(ahead - behind, 2.75f / length) // at most 2.75 squares
+                val lift = Offset(side / 2, side * (0.5f + (Playful.swell(t, flight.travel) - 1) * (0.5f - Playful.PIVOT)))
+                val white = board[square]?.isUpperCase() != false
+                drawStreak(place(flight.from + flight.way * (ahead - cut)) + lift, place(flight.from + flight.way * ahead) + lift, 0.52f * side,
+                    if (white) Color.White else Color.Black, (1 - maxOf(0f, lag)) * if (white) 1f else 0.4f)
+                continue
+            }
+            val strength = flight.trail(t)
+            if (strength <= 0) continue
+            val start = place(flight.from) + Offset(side / 2, side / 2)
+            val end = place(flight.from + flight.way) + Offset(side / 2, side / 2)
+            val head = if (t < TRAVEL) place(flight.pose(t, sideways).at) + Offset(side / 2, side / 2) else end
+            drawTrail(start, end, head, side, board[square]?.isUpperCase() != false, strength)
+        }
         clipRect {
             for (flight in flights.values) flight.taken?.let { (square, piece) ->
-                val (size, strength) = if (flight.quick) 1f to 1f else burst(since(flight.began) * tempo)
+                if (flight.playful && !flight.quick) { // until it is knocked away, above the pieces
+                    if (since(flight.began) < flight.landing) drawPiece(look.pieces.getValue(piece), squareTopLeft(square, flipped, side), side)
+                    return@let
+                }
+                val (size, strength) = if (flight.quick || flight.plain) 1f to 1f else burst(since(flight.began) * tempo)
                 val at = squareTopLeft(square, flipped, side)
                 scale(size, at + Offset(side / 2, side * 0.89f)) { drawPiece(look.pieces.getValue(piece), at, side, strength) }
             }
@@ -387,32 +495,67 @@ fun ChessBoard(
             val piece = board[square] ?: continue
             if (square == selected && held != null || square == promoting) continue
             val flight = flights[square]
+            val rise = motion.promoted?.takeIf { it.first == square }?.let { Playful.promoted(since(it.second)) }
             if (flight != null) {
                 val t = since(flight.began) * tempo
                 val pose = flight.pose(t, sideways)
-                val length = flight.trail(t)
-                if (length > 0) {
-                    val back = place(flight.from) - place(flight.from + flight.way)
-                    clipRect { drawTrail(place(pose.at) + Offset(side / 2, side / 2), back / back.getDistance(), length * side, side, if (piece.isUpperCase()) Color.White else Color.Black) }
-                }
-                draw(piece, pose)
-            } else {
+                draw(piece, if (rise == null) pose else Pose(pose.at - Offset(0f, rise.second * sideways), pose.scale * rise.first, pose.angle, pose.pivot))
+            } else if (rise != null) draw(piece, Pose(squareTopLeft(square, false, 1f) - Offset(0f, rise.second * sideways), rise.first, pivot = 0.5f))
+            else {
                 val at = squareTopLeft(square, false, 1f)
+                val way = if (square % 2 == 0) 1 else -1
                 draw(piece, when {
-                    square == selected && tempo > 0 -> Pose(at, jolt(since(picked)))
-                    check && tempo > 0 && piece == (if (white) 'K' else 'k') -> since(alarmed).let { Pose(at, jolt(it, NOTICED), shiver(it), 0.5f) }
-                    else -> Pose(at)
+                    square == selected && dynamic -> Pose(at, jolt(since(picked)))
+                    square == selected && playful -> Pose(at, Playful.picked(since(picked)), pivot = 1f)
+                    check && dynamic && piece == (if (white) 'K' else 'k') -> since(alarmed).let { Pose(at, jolt(it, NOTICED), shiver(it), 0.5f) }
+                    check && playful && piece == (if (white) 'K' else 'k') -> Playful.checked(since(alarmed) - checkDelay, at, sideways)
+                    square in threatened -> Playful.wiggle(since(picked), at, way, sideways)
+                    else -> motion.wiggles[square]?.let { Playful.wiggle(since(it), at, way, sideways) } ?: Pose(at)
                 })
             }
+        }
+        // Playful, over the pieces: dust where a piece takes or a rook castles, a king's surprise, and taken pieces knocked away.
+        for (flight in flights.values) if (flight.playful && flight.dusty && !flight.quick)
+            drawDust(squareTopLeft(flight.to, flipped, side), side, since(flight.began) - flight.landing, flight.to * 31 + flight.began.toInt(), !isLight(flight.to))
+        motion.promoted?.takeIf { it.third }?.let { (square, landed) ->
+            drawSparkles(squareTopLeft(square, flipped, side) + Offset(side / 2, side / 2), side, since(landed) - Playful.PROMOTED_IMPACT, square * 31 + landed.toInt())
+        }
+        if (check && playful) board.indexOf(if (white) 'K' else 'k').takeIf { it >= 0 }?.let { king ->
+            drawCheckLines(squareTopLeft(king, flipped, side), side, since(alarmed) - checkDelay, white)
+        }
+        for (flight in flights.values) {
+            val (square, piece) = flight.taken ?: continue
+            val t = since(flight.began) - flight.landing
+            if (!flight.playful || flight.quick || t < 0f || t >= Playful.TAKEN) continue
+            val middle = squareTopLeft(square, flipped, side) + Offset(side / 2, side / 2)
+            val way = (place(flight.from + flight.way) - place(flight.from)).let { if (it.getDistance() > 0f) it / it.getDistance() else Offset.Zero }
+            val kicked = middle + way * (side / 2)
+            // To the tray of the side that took it, by its name: over the board, or under it.
+            val tray = Offset(side * 0.6f, if (piece.isUpperCase() != flipped) -side * 0.4f else size.height + side * 0.4f)
+            fun aim(from: Offset, to: Offset) = atan2(to.y - from.y, to.x - from.x) - PI.toFloat() / 2
+            fun turned(from: Float, to: Float, ms: Float) = from + atan2(sin(to - from), cos(to - from)) * (1 - 0.857375f.pow(ms / 1000 * 90))
+            val knocked = turned(0f, aim(kicked, tray), Playful.KICK)
+            val white = piece.isUpperCase()
+            val (at, turn, grow) = if (t < Playful.KICK) Triple(middle + (kicked - middle) * SETTLE.transform(t / Playful.KICK), knocked * KICK_TURN.transform(t / Playful.KICK), 1f)
+            else {
+                fun gone(ms: Float) = if (ms <= 0f) 0f else 2f.pow(10 * (ms / Playful.FLIGHT - 1))
+                val far = gone(t - Playful.KICK)
+                val at = kicked + (tray - kicked) * far
+                drawStreak(kicked + (tray - kicked) * gone(t - Playful.KICK - 250f), at, 0.8f * side * (1 - 0.8f * far), if (white) Color.White else Color.Black, if (white) 1f else 0.4f)
+                Triple(at, turned(knocked, aim(Offset.Zero, tray - kicked), t - Playful.KICK), 1 - 0.8f * far) // down to the tray's size
+            }
+            withTransform({ rotate(turn * 180 / PI.toFloat(), at); scale(grow, grow, at) }) { drawPiece(look.pieces.getValue(piece), at - Offset(side / 2, side / 2), side) }
         }
         // chess.com's app: a dot on an empty square, the square darkened around a clear circle where a piece is taken.
         fun hint(square: Int, taking: Boolean, strength: Float) {
             val at = squareTopLeft(square, flipped, side)
             val center = at + Offset(side / 2, side / 2)
-            val shade = Color.Black.copy(alpha = 0.14f * strength)
-            if (!taking) drawCircle(shade, side * 0.167f, center)
+            val came = since(picked) // Playful's dots spring in
+            val shade = Color.Black.copy(alpha = if (playful) 0.15f * strength * (if (taking) 1f else Playful.hintShown(came)) else 0.14f * strength)
+            if (!taking) drawCircle(shade, side * 0.167f * if (playful && strength == 1f) Playful.hint(came) else 1f, center)
             else clipRect(at.x, at.y, at.x + side, at.y + side) {
-                drawPath(Path().apply { fillType = PathFillType.EvenOdd; addRect(Rect(at, squareSize)); addOval(Rect(center, side * 0.455f)) }, shade)
+                drawPath(Path().apply { fillType = PathFillType.EvenOdd; addRect(Rect(at, squareSize))
+                    addOval(Rect(center, side * if (playful) 0.45f * (0.5f + 0.5f * Playful.hintShown(came, clamp = false)) else 0.455f)) }, shade)
             }
         }
         for (square in hints) hint(square, board[square] != null, 1f)
@@ -428,7 +571,7 @@ fun ChessBoard(
             val praise = praised?.takeIf { tempo > 0 }?.let(::since)
             if (verdict == null) drawRing(middle, side * BADGE * ringSize(since(shown.first)), turn)
             else if (praise != null && praise < Praise.LASTS) drawPraise(if (verdict == MoveClass.BRILLIANT) "Brilliant" else "Great Move", verdict.look.color, square, praise,
-                flipped, side, measurer, mark = mark(measurer, if (verdict == MoveClass.BRILLIANT) "!!" else "!", side, 0.46f))
+                flipped, side, measurer) { at, alpha -> drawBadge(praiseMark, at, side, alpha) }
             else {
                 val came = judgedAt?.let { since(it) / JUDGED } ?: 1f
                 if (came < 0.5f) drawRing(middle, side * BADGE * (1 - 2 * came) * ringSize(since(shown.first)), turn)
@@ -450,11 +593,16 @@ fun ChessBoard(
         // The square under the finger, and the piece on it.
         val under = dragAt?.let { squareAt(it, flipped, side) } ?: letGo?.first
         val gone = if (dragAt != null) 0f else letGo?.let { (since(it.second) / 160f).coerceIn(0f, 1f) } ?: 1f
-        if (under != null && gone < 1) clipRect {
+        if (playful) { if (dragAt != null && under != null) drawCircle(Color.Black.copy(alpha = 0.1f), side * 0.75f, squareTopLeft(under, flipped, side) + Offset(side / 2, side / 2)) }
+        else if (under != null && gone < 1) clipRect {
             drawCircle(Color.Black.copy(alpha = 0.2f * (1 - gone)), side * (1 + 0.2f * gone), squareTopLeft(under, flipped, side) + Offset(side / 2, side / 2))
         }
         val inHand = selected?.let { board[it] }
-        if (inHand != null && held != null && motion.now >= 0) draw(inHand, Pose(held.at, HELD_SCALE, held.angle)) // reading the clock has it drawn again
+        if (playful && inHand != null && held != null) // a ribbon behind the dragged piece, from a quarter down it
+            drawRibbon(held.ribbon.map { place(it) + Offset(side / 2, side / 4) }, 0.31f * side,
+                if (inHand.isUpperCase()) Color.White else Color.Black.copy(alpha = 0.4f))
+        if (inHand != null && held != null && motion.now >= 0)
+            draw(inHand, if (held.playful) Pose(held.at, Playful.lifted(held.clock), held.angle, 1f) else Pose(held.at, HELD_SCALE, held.angle)) // reading the clock has it drawn again
     }
 
     Promotions(promotions, flipped, turned, look, maxWidth / 8) { move ->
@@ -496,6 +644,8 @@ private const val ILLEGAL_LASTS = 700f
 private val EASE_OUT = CubicBezierEasing(0f, 0f, 0.58f, 1f)
 private val EASE_IN_OUT = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
 private val SETTLE = CubicBezierEasing(0.33f, 1f, 0.68f, 1f)
+private val KICK_TURN = CubicBezierEasing(0.256f, 0.761f, 0.598f, 0.922f)
+private val CHECK_FADE = CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
 private const val HINTS_FADE = 100f
 
 /** TAPPED and DROPPED: a ripple where a piece was played by a tap, dark, or dropped, light. */

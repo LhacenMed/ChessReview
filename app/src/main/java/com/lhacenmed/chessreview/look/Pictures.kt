@@ -17,15 +17,15 @@ import org.json.JSONObject
 class BoardTheme(val light: Color, val dark: Color, val highlight: Color, val image: ImageBitmap? = null)
 
 /** How boards look, from the settings. pieces: the images by FEN letter. */
-class BoardLook(val theme: BoardTheme, val pieces: Map<Char, ImageBitmap>, val coordinates: Boolean, val legalMoves: Boolean, val animation: Int)
+class BoardLook(val theme: BoardTheme, val pieces: Map<Char, ImageBitmap>, val coordinates: Boolean, val legalMoves: Boolean, val animation: String, val expressive: Boolean)
 
 @Composable
 fun rememberBoardLook(settings: Settings): BoardLook {
     val context = LocalContext.current
     val theme = remember(settings.board) { shared(context, Part.BOARD, settings.board) { boardTheme(context, settings.board) } }
     val pieces = remember(settings.pieces) { shared(context, Part.PIECES, settings.pieces) { pieceSet(context, settings.pieces) } }
-    return remember(theme, pieces, settings.coordinates, settings.legalMoves, settings.animation) {
-        BoardLook(theme, pieces, settings.coordinates, settings.legalMoves, settings.animation)
+    return remember(theme, pieces, settings.coordinates, settings.legalMoves, settings.animation, settings.expressive) {
+        BoardLook(theme, pieces, settings.coordinates, settings.legalMoves, settings.animation, settings.expressive)
     }
 }
 

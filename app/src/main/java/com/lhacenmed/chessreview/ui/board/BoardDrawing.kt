@@ -1,5 +1,12 @@
 package com.lhacenmed.chessreview.ui.board
 
+import kotlin.math.cos
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.math.PI
+import kotlin.math.atan2
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -191,20 +198,157 @@ internal fun mark(measurer: TextMeasurer, text: String, side: Float, height: Flo
     drawText(drawn, Color.White, at - Offset(drawn.size.width / 2f, drawn.size.height / 2f), alpha)
 }
 
-/** The streak behind a piece on its way: from its middle, with a pointed tip, back to where it fades out. */
-internal fun DrawScope.drawTrail(middle: Offset, back: Offset, length: Float, side: Float, color: Color) {
-    val across = Offset(-back.y, back.x) * (side * 0.2225f)
-    val tail = middle + back * length
-    val neck = middle + back * minOf(side * 0.2225f, length)
-    drawPath(Path().apply {
-        listOf(middle, neck + across, tail + across, tail - across, neck - across).forEachIndexed { i, at -> if (i == 0) moveTo(at.x, at.y) else lineTo(at.x, at.y) }
-        close()
-    }, Brush.linearGradient(listOf(color.copy(alpha = 0.47f), color.copy(alpha = 0f)), neck, tail))
+/**
+ * Chess.com's Dynamic trail: a capsule 0.4 of a square high from the middle of the square a piece left towards the one it
+ * goes to, stretched (its round ends too) as far as the piece has come, clear where it starts and strongest at the piece.
+ */
+internal fun DrawScope.drawTrail(start: Offset, end: Offset, head: Offset, side: Float, white: Boolean, strength: Float) {
+    val length = (end - start).getDistance()
+    if (length == 0f) return
+    val along = (end - start) / length
+    val stretch = ((head.x - start.x) * along.x + (head.y - start.y) * along.y).coerceIn(0f, length) / length
+    if (stretch <= 0f) return
+    val color = if (white) Color(0xFFF0F0F0) else Color(0xFF404040)
+    withTransform({ rotate(atan2(along.y, along.x) * 180 / PI.toFloat(), start); scale(stretch, 1f, start) }) {
+        val fill = Brush.horizontalGradient(0f to color.copy(alpha = 0f), 0.5f to color.copy(alpha = 0x10 / 255f), 1f to color.copy(alpha = 0x52 / 255f), startX = start.x, endX = start.x + length)
+        drawRoundRect(fill, Offset(start.x, start.y - side * 0.2f), Size(length, side * 0.4f), CornerRadius(side * 0.2f), alpha = strength)
+    }
 }
+
+/** Chess.com's Playful streak behind a piece: pointed at `tail`, as wide as `width` at `head` and round there, clear to strong. */
+internal fun DrawScope.drawStreak(tail: Offset, head: Offset, width: Float, color: Color, strength: Float) {
+    val length = (head - tail).getDistance()
+    if (length < 1f || strength <= 0f) return
+    val along = (head - tail) / length
+    val across = Offset(-along.y, along.x) * (width / 2)
+    val half = PI.toFloat() / 2
+    val path = Path().apply {
+        moveTo(tail.x, tail.y)
+        for (i in 1..10) (tail + along * (length * i / 10) + across * sin(half * i / 10)).let { lineTo(it.x, it.y) }
+        for (i in 1..9) (head + across * cos(half * i / 5) + along * (width / 2 * sin(half * i / 5))).let { lineTo(it.x, it.y) }
+        for (i in 10 downTo 1) (tail + along * (length * i / 10) - across * sin(half * i / 10)).let { lineTo(it.x, it.y) }
+        close()
+    }
+    drawPath(path, Brush.linearGradient(listOf(color.copy(alpha = 0f), color.copy(alpha = 0.44f * strength)), tail, head))
+}
+
+/** Playful's surprise over a king in check: three drops flying up and out from over its head. at: its square's corner. */
+internal fun DrawScope.drawCheckLines(at: Offset, side: Float, t: Float, white: Boolean) {
+    if (t <= 0f || t >= 500f) return
+    val rise = 0.3f * CHECK_LINE.transform((t / 250f).coerceAtMost(1f)) * side
+    val alpha = 1 - CHECK_LINE.transform(t / 500f)
+    val length = 1 - CHECK_LINE_SHRINK.transform((t / 333.3f).coerceAtMost(1f))
+    if (length <= 0f) return
+    val drop = Path().apply { // a round top and a point below, a tenth of a square across
+        moveTo(0.05f * side, 0.22f * side)
+        cubicTo(0.035f * side, 0.22f * side, 0f, 0.07f * side, 0f, 0.05f * side)
+        arcTo(androidx.compose.ui.geometry.Rect(0f, 0f, 0.1f * side, 0.1f * side), 180f, 180f, false)
+        cubicTo(0.1f * side, 0.07f * side, 0.065f * side, 0.22f * side, 0.05f * side, 0.22f * side)
+        close()
+    }
+    for ((x, turn) in listOf(0.15f to -45f, 0.5f to 0f, 0.85f to 45f)) {
+        val from = at + Offset(x * side, -0.26f * side)
+        withTransform({ rotate(turn, from); translate(from.x - 0.05f * side, from.y - rise); scale(1f, length, Offset(0.05f * side, 0f)) }) {
+            drawPath(drop, if (white) Color.White else Color(0xFF555555), alpha)
+            drawPath(drop, Color(0x40000000), alpha, Stroke(0.008f * side))
+        }
+    }
+}
+private val CHECK_LINE = androidx.compose.animation.core.CubicBezierEasing(0.65f, 0f, 0.35f, 1f)
+private val CHECK_LINE_SHRINK = androidx.compose.animation.core.CubicBezierEasing(0.3333f, 0f, 0.6667f, -0.5672f)
+
+/** Playful's puff where a piece takes or a rook castles: eight specks, the colour of the squares they are over, drifting up and gone. */
+internal fun DrawScope.drawDust(at: Offset, side: Float, t: Float, seed: Int, dark: Boolean) {
+    if (t <= 0f || t >= 420f) return
+    val p = t / 420f
+    var i = 2
+    while (DUST_SIZE[i] < p) i += 2
+    val size = DUST_SIZE[i - 1] + (DUST_SIZE[i + 1] - DUST_SIZE[i - 1]) * (p - DUST_SIZE[i - 2]) / (DUST_SIZE[i] - DUST_SIZE[i - 2])
+    if (size <= 0f) return
+    val random = java.util.Random(seed.toLong())
+    fun between(from: Float, to: Float) = from + random.nextFloat() * (to - from)
+    repeat(8) {
+        val x = 0.5f + between(-0.415f, 0.415f) + 1.8f * between(-0.16f, 0.16f) * p
+        val y = 2f / 3 + between(-0.3525f, 0.3525f) - 1.8f * between(0.02f, 0.2f) * p + 0.06615f * p * p
+        val across = between(0.32f, 0.38f) * (1 - between(0.03f, 0.12f)) * size * side
+        val round = random.nextFloat() < 0.5f
+        val turn = between(-180f, 180f) + between(-90f, 90f) * p
+        val same = Math.floorMod(kotlin.math.floor(x).toInt() + kotlin.math.floor(y).toInt(), 2) == 0
+        val color = if (same == dark) Color.White else Color(0xFFC2C2C2)
+        val middle = at + Offset(x, y) * side
+        if (round) drawCircle(color, across / 2, middle, 0.3f)
+        else rotate(turn, middle) { drawRoundRect(color, middle - Offset(across / 2, across / 2), Size(across, across), CornerRadius(0.12f * across), alpha = 0.3f) }
+    }
+}
+private val DUST_SIZE = floatArrayOf(0f, 1f, 0.142857f, 1f, 0.282143f, 0.9943f, 0.376857f, 0.9452f, 0.449286f, 0.8318f, 0.516143f, 0.6391f,
+    0.577429f, 0.3931f, 0.627571f, 0.1782f, 0.666571f, 0.0463f, 0.7f, 0f, 1.01f, 0f)
 
 /** The tint of a move's two squares: its verdict's colour, or the board's own. */
 fun moveTint(uci: String?, verdict: MoveClass?, theme: BoardTheme): Map<Int, Color> {
     if (uci == null) return emptyMap()
     val color = verdict?.look?.color?.copy(alpha = 0.5f) ?: theme.highlight
     return mapOf(fromSquare(uci) to color, toSquare(uci) to color)
+}
+
+/** Playful's burst as a promoted piece of ours comes down: twelve four-point stars thrown out all round, falling and spinning, gone in 400 ms. */
+internal fun DrawScope.drawSparkles(center: Offset, side: Float, t: Float, seed: Int) {
+    if (t <= 0f || t >= 400f) return
+    val random = java.util.Random(seed.toLong())
+    fun between(from: Float, to: Float) = from + random.nextFloat() * (to - from)
+    val s = t / 1000
+    val went = (1 - kotlin.math.exp(-4 * s)) / 4 // how far, with drag
+    val fell = 9.8f / 4 * (s - went)
+    val spun = (1 - kotlin.math.exp(-3 * s)) / 3
+    val p = t / 400f
+    val shrink = 1 - if (p < 0.5f) 4 * p * p * p else 1 - (2 - 2 * p).let { it * it * it } / 2
+    val alpha = 0.8f * 2f.pow(-10 * t / 1200f)
+    val start = between(0f, 2 * PI.toFloat())
+    repeat(12) { i ->
+        val way = start + 2 * PI.toFloat() / 12 * (i + 0.5f + between(-0.5f, 0.5f) * 0.7f)
+        val speed = between(0.5f, 1f)
+        val size = between(0.35f, 0.45f)
+        val spin = between(360f, 720f).let { if (cos(way) < 0) it else -it }
+        val at = center + Offset(cos(way) * 8 * speed * went, fell - sin(way) * 6 * speed * went) * side
+        withTransform({ translate(at.x, at.y); rotate(spin * spun, Offset.Zero); scale(size * shrink * side, size * shrink * side, Offset.Zero) }) {
+            drawPath(SPARKLE, Color(0xFFF4F4FF), alpha, blendMode = androidx.compose.ui.graphics.BlendMode.Plus)
+        }
+    }
+}
+private val SPARKLE by lazy { Path().apply {
+    moveTo(0f, -0.5f); cubicTo(0.12f, -0.18f, 0.18f, -0.12f, 0.5f, 0f); cubicTo(0.18f, 0.12f, 0.12f, 0.18f, 0f, 0.5f)
+    cubicTo(-0.12f, 0.18f, -0.18f, 0.12f, -0.5f, 0f); cubicTo(-0.18f, -0.12f, -0.12f, -0.18f, 0f, -0.5f); close()
+} }
+
+/**
+ * Playful's ribbon behind a dragged piece, chess.com's way: along the way it came, widening from nothing at its tail by the
+ * power 0.75 to `width` (or 1.4 times its length, if shorter), round at its head, and as clear at its tail as it is solid
+ * at its head (by the power 0.85).
+ */
+internal fun DrawScope.drawRibbon(way: List<Offset>, width: Float, color: Color) {
+    val points = way.filterIndexed { i, it -> i == 0 || (it - way[i - 1]).getDistance() > 0.1f }
+    if (points.size < 2) return
+    val along = points.indices.runningFold(0f) { far, i -> if (i == 0) far else far + (points[i] - points[i - 1]).getDistance() }.drop(1) // how far along, at each point
+    val length = along.last()
+    if (length <= 0.5f) return
+    val widest = minOf(width, length * 1.4f) / 2
+    // Square to the way, at each point: the mean of the segments on either side.
+    val across = points.indices.map { i ->
+        fun normal(a: Int, b: Int) = (points[b] - points[a]).let { d -> Offset(-d.y, d.x) / d.getDistance() }
+        when (i) { 0 -> normal(0, 1); points.lastIndex -> normal(i - 1, i); else -> (normal(i - 1, i) + normal(i, i + 1)) / 2f }
+    }
+    fun half(i: Int): Float {
+        val part = along[i] / length
+        val full = widest * part.pow(0.75f)
+        val left = length - along[i] // a round head
+        return if (left < full) kotlin.math.sqrt(left * (2 * full - left)) else full
+    }
+    for (i in 0 until points.lastIndex) {
+        val a = points[i]; val b = points[i + 1]
+        val quad = Path().apply {
+            moveTo(a.x + across[i].x * half(i), a.y + across[i].y * half(i)); lineTo(b.x + across[i + 1].x * half(i + 1), b.y + across[i + 1].y * half(i + 1))
+            lineTo(b.x - across[i + 1].x * half(i + 1), b.y - across[i + 1].y * half(i + 1)); lineTo(a.x - across[i].x * half(i), a.y - across[i].y * half(i)); close()
+        }
+        fun shade(j: Int) = color.copy(alpha = color.alpha * (along[j] / length).pow(0.85f))
+        drawPath(quad, Brush.linearGradient(listOf(shade(i), shade(i + 1)), a, b))
+    }
 }

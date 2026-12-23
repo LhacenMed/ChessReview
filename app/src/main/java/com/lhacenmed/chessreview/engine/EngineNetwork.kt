@@ -29,8 +29,10 @@ sealed interface NetworkState {
 /** The neural network Stockfish judges positions with: nearly all there is to its size, so it is not in the app but loaded
  *  once, as the Stockfish project publishes it. Only data may come this way: Android runs no program an app loads, so
  *  Stockfish itself is in the app. folder: kept for this alone. */
-class EngineNetwork(private val folder: File, private val scope: CoroutineScope, private val sources: List<String> = SOURCES, private val sha256: String = SHA256) {
-    private val name = "nn-${sha256.take(12)}.nnue" // as Stockfish calls it
+class EngineNetwork(
+    private val folder: File, private val scope: CoroutineScope, private val sources: List<String> = SOURCES, private val sha256: String = SHA256,
+    private val name: String = "nn-${sha256.take(12)}.nnue", // as Stockfish calls it
+) {
     val file = File(folder, name)
 
     private val _state = MutableStateFlow(if (file.exists()) NetworkState.Ready else NetworkState.Missing)
@@ -148,5 +150,11 @@ class EngineNetwork(private val folder: File, private val scope: CoroutineScope,
         private const val SHA256 = "1a298aa575a085434d29027978dc36867fe9c5bcea9376654b7a8eba1e52dfc2"
         private val SOURCES = listOf("https://tests.stockfishchess.org/api/nn/nn-${SHA256.take(12)}.nnue",
             "https://github.com/official-stockfish/networks/raw/master/nn-${SHA256.take(12)}.nnue")
+
+        /** Maia-2's, for what players of a rating play (see [Maia]): its rapid network as CSSLab published it, its weights
+         *  kept at half precision for half the size and widened again when loaded. Made by scripts/maia2-onnx.py. */
+        fun maia(folder: File, scope: CoroutineScope) = EngineNetwork(folder, scope, listOf(MAIA_SOURCE), MAIA_SHA256, "maia2-rapid-${MAIA_SHA256.take(12)}.onnx")
+        private const val MAIA_SHA256 = "b4d8ce81d84e955bad6d88706d6f344d0ba2e49f1bb8d848a570ed29563c7d99"
+        private const val MAIA_SOURCE = "https://github.com/LhacenMed/ChessReview/releases/download/maia2-rapid-1/maia2-rapid-half.onnx"
     }
 }

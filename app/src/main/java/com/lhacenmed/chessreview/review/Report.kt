@@ -32,15 +32,16 @@ class GameReport(
     }
 }
 
-/** The verdict on every move of a game, from the engine's view of every position in it. */
-fun report(positions: List<Explored>, seen: List<PositionEval>, result: String): GameReport {
+/** The verdict on every move of a game, from the engine's view of every position in it. humans: Maia-2's view of each
+ *  position, for the ratings of the game's players; empty where it is not known. */
+fun report(positions: List<Explored>, seen: List<PositionEval>, result: String, humans: List<Map<String, Float>> = emptyList()): GameReport {
     val evals = positions.zip(seen) { position, eval -> over(position) ?: eval } // a review from before may not know the draw
     var opening: String? = null
     var inBook = true
     val moves = (1..positions.lastIndex).map { i ->
         inBook = inBook && Openings.isBook(positions[i].fen)
         if (inBook) Openings.nameOf(positions[i].fen)?.let { opening = it }
-        val played = Played(positions[i - 1], positions[i], evals[i - 1], evals[i], evals.getOrNull(i - 2), inBook)
+        val played = Played(positions[i - 1], positions[i], evals[i - 1], evals[i], evals.getOrNull(i - 2), inBook, humans.getOrNull(i - 1), humans.getOrNull(i))
         ReviewedMove(positions[i], played, classify(played), opening.takeIf { inBook })
     }
     fun side(white: Boolean): SideReport {

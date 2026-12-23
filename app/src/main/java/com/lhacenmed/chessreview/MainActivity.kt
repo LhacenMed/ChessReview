@@ -25,7 +25,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -128,7 +130,7 @@ class MainActivity : ComponentActivity() {
                     else -> UiModeManager.MODE_NIGHT_AUTO
                 })
             }
-            ChessReviewTheme(settings.background, dark) {
+            ChessReviewTheme(settings.background, dark, settings.expressive) {
                 CompositionLocalProvider(LocalCoach provides if (settings.coach) coachPicture(settings.coachImage) else null, LocalNetwork provides app.network) { App(settings) }
             }
         }
@@ -265,7 +267,8 @@ class MainActivity : ComponentActivity() {
         val tapped = remember { List(4) { MutableSharedFlow<Unit>(extraBufferCapacity = 1) } }
         fun tap(tab: Int) { if (tabs.targetPage == tab) tapped[tab].tryEmit(Unit) else show(tab) }
         Column(Modifier.fillMaxSize().background(palette.bar)) {
-            Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.navigationBars)) {
+            // The tab bar is below the pages: none of the system bars at the bottom is theirs to clear, a floating window's own included.
+            Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.systemBars.only(WindowInsetsSides.Bottom))) {
                 // They move over one background.
                 Backdrop { HorizontalPager(tabs) { tab -> CompositionLocalProvider(LocalTabTapped provides tapped[tab]) {
                     when (tab) {

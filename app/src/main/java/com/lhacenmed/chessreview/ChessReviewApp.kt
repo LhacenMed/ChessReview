@@ -54,7 +54,7 @@ class ChessReviewApp : Application() {
         analyst = Analyst(stockfish, network.file.path, lowerPriority)
         session = Session(store, analyst, network, scope)
         library = Library(this, store, scope)
-        reviews = Reviews(library, store, Reviewer(stockfish, network.file.path, lowerPriority), network, scope)
+        reviews = Reviews(library, store, Reviewer(stockfish, network.file.path, lowerPriority), network, scope, EngineNetwork.maia(noBackupFilesDir.resolve("maia"), scope))
         sounds = Sounds(this, store.settings)
         session.replied = sounds::move
         analyses = Analyses(filesDir.resolve("analyses"))
