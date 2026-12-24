@@ -1,5 +1,6 @@
 package com.lhacenmed.chessreview.games
 
+import android.util.Log
 import com.lhacenmed.chessreview.chess.Explored
 import com.lhacenmed.chessreview.chess.ParsedGame
 import com.lhacenmed.chessreview.chess.parsePgn
@@ -155,10 +156,14 @@ class Reviews(
         humansOf?.takeIf { it.first == url }?.let { return it.second }
         if (maiaNetwork.state.value != NetworkState.Ready) { maiaNetwork.load(); return emptyList() }
         return withContext(Dispatchers.Default) {
-            val maia = maia ?: Maia(maiaNetwork.file).also { maia = it }
-            maia.chances(positions.map { val white = it.whiteToMove
-                Maia.Asked(it, if (white) game.whiteRating else game.blackRating, if (white) game.blackRating else game.whiteRating) })
-        }.also { humansOf = url to it }
+            val began = System.nanoTime()
+            runCatching { // a review goes on by the engine alone rather than fail with Maia-2
+                val maia = maia ?: Maia(maiaNetwork.file).also { maia = it }
+                maia.chances(positions.map { val white = it.whiteToMove
+                    Maia.Asked(it, if (white) game.whiteRating else game.blackRating, if (white) game.blackRating else game.whiteRating) })
+            }.onSuccess { Log.i("Maia", "${positions.size} positions in ${(System.nanoTime() - began) / 1_000_000} ms") }
+                .getOrElse { if (it is CancellationException) throw it else emptyList<Map<String, Float>>().also { _ -> Log.w("Maia", "Maia-2 failed", it) } }
+        }.also { if (it.isNotEmpty()) humansOf = url to it }
     }
 
     /** No review is on screen: the engine goes, after what it is doing. */
