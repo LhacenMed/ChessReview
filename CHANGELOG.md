@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-24
+
+### Added
+
+- Paste a Chess.com game link, also of a game against a bot, to analyse it.
+- Share a game from the Chess.com app to Chess Review to open it on the analysis board.
+
+### Fixed
+
+- The app no longer closes when a review asks Maia-2 for the players' ratings.
+
 ## [1.5.1] - 2026-12-24
 
 ### Fixed
