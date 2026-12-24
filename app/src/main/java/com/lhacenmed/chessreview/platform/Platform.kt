@@ -42,6 +42,9 @@ interface Platform {
 
     /** The boards and pieces it has now, for the board reader to know. */
     fun artwork(): Artwork = Artwork(emptyList(), emptyList())
+
+    /** The PGN of the game of this platform that `text` has a link to, or null if it has none. */
+    fun game(text: String): String? = null
 }
 
 /** sets: by name, the addresses of the pictures in the order of LETTERS. */

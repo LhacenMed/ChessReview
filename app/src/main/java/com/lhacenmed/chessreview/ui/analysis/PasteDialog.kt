@@ -66,7 +66,7 @@ fun PasteDialog(dismiss: () -> Unit, load: suspend (String) -> String?) {
                 Text(name, style = Type.strong, color = if (on) palette.textPrimary else palette.textMuted)
             }
         }
-        Input(text, Modifier.fillMaxWidth(), hint = if (game) "PGN" else "FEN", problem = problem,
+        Input(text, Modifier.fillMaxWidth(), hint = if (game) "PGN or Chess.com game link" else "FEN", problem = problem,
             lines = if (game) TextFieldLineLimits.MultiLine(4, 8) else TextFieldLineLimits.MultiLine(1, 3))
     }
 }

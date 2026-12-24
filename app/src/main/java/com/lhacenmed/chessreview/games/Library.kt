@@ -4,6 +4,7 @@ import android.content.Context
 import com.lhacenmed.chessreview.chess.firstGame
 import com.lhacenmed.chessreview.chess.parsePgn
 import com.lhacenmed.chessreview.look.applyLook
+import com.lhacenmed.chessreview.platform.PLATFORMS
 import com.lhacenmed.chessreview.platform.Platform
 import com.lhacenmed.chessreview.platform.PlatformError
 import com.lhacenmed.chessreview.platform.told
@@ -142,7 +143,10 @@ class Library(private val context: Context, private val store: Store, private va
     /** Keeps the first game of a PGN, for its review, out of the player's history. Returns where it is; one of theirs that is
      *  here already is that one. Throws IllegalArgumentException, saying why, if it cannot be read. */
     suspend fun import(text: String): String = withContext(Dispatchers.IO) {
-        val pgn = firstGame(text)
+        val linked = PLATFORMS.firstNotNullOfOrNull { platform ->
+            try { platform.game(text) } catch (failed: IOException) { throw IllegalArgumentException(failed.told(platform)) }
+        }
+        val pgn = firstGame(linked ?: text)
         val game = importedGame(pgn, System.currentTimeMillis() / 1000)
         parsePgn(pgn).headers["Link"]?.takeIf { db.game(it) != null }?.let { return@withContext it }
         db.saveGame(game, pgn)

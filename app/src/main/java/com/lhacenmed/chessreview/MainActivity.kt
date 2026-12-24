@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -100,6 +101,7 @@ import com.lhacenmed.chessreview.ui.settings.ChangelogScreen
 import com.lhacenmed.chessreview.ui.settings.CommitsScreen
 import com.lhacenmed.chessreview.update.support.UpdateNotifications
 import com.lhacenmed.chessreview.update.ui.UpdateGate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -111,11 +113,14 @@ private const val OPENING = 500L // milliseconds, at most
 class MainActivity : ComponentActivity() {
     /** An update notification was tapped: the Updates page is to be opened. */
     private var opensUpdates by mutableStateOf(false)
+    /** What another app shared: a game or a position, for the analysis board. */
+    private var shared by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) opensUpdates = UpdateNotifications.opensUpdates(intent)
+        if (savedInstanceState == null) shared = sharedText(intent)
         enableEdgeToEdge()
         // The system's opening screen stays until what the phone has of the profile can be shown, rather than an empty page.
         runBlocking { withTimeoutOrNull(OPENING) { app.library.opened.join(); readPictures(app.library.knownPictures(), cacheDir) } }
@@ -192,6 +197,19 @@ class MainActivity : ComponentActivity() {
             nav.backTo(HOME)
             settingsPage(SettingsPage.UPDATES)
             opensUpdates = false
+        }
+        LaunchedEffect(shared) {
+            val text = shared ?: return@LaunchedEffect
+            shared = null
+            try {
+                paste(text)
+                nav.backTo(HOME)
+                nav.open(ANALYSIS)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (wrong: Exception) {
+                Toast.makeText(this@MainActivity, (wrong as? IllegalArgumentException)?.message ?: "This cannot be read", Toast.LENGTH_LONG).show()
+            }
         }
         // A newer version found, offered over whatever is open - see UpdateGate.
         val autoPrompt by app.updateSettings.autoPrompt.flow.collectAsStateWithLifecycle(app.updateSettings.autoPrompt.value)
@@ -295,7 +313,10 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (UpdateNotifications.opensUpdates(intent)) opensUpdates = true
+        sharedText(intent)?.let { shared = it }
     }
+
+    private fun sharedText(intent: Intent) = intent.takeIf { it.action == Intent.ACTION_SEND }?.getStringExtra(Intent.EXTRA_TEXT)
 
     @Composable
     private fun captureControls(setUp: () -> Unit): CaptureControls {
