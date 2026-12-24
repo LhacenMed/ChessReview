@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-24
+
+### Fixed
+
+- The app no longer closes when a review asks Maia-2 for the players' ratings.
+
 ## [1.5.0] - 2026-12-23
 
 ### Added
