@@ -210,9 +210,9 @@ fun AnalysisScreen(board: BoardState, settings: Settings, analysis: Analysis?, s
     val rows = remember(tree) { tree?.takeIf { it.nodes.size > 1 }?.rows().orEmpty() }
 
     @Composable
-    fun Title() = Row(Modifier.padding(horizontal = 12.dp).height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+    fun Title() = Row(Modifier.padding(start = 12.dp, end = 8.dp).height(40.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = Type.strong, color = palette.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = "Edit the position", onClick = capture.setUp), Alignment.CenterEnd) {
+        Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClickLabel = "Edit the position", onClick = capture.setUp), Alignment.Center) {
             Icon(painterResource(R.drawable.ic_setup), "Edit position", Modifier.size(20.dp), tint = palette.icon)
         }
     }
@@ -516,7 +516,11 @@ fun SavedList(analyses: Analyses, session: Session, close: () -> Unit, opened: (
                     Text(title, style = Type.strong, color = palette.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(id)), style = Type.caption, color = palette.textMuted)
                 }
-                IconAction(R.drawable.ic_close, "Delete $title") { scope.launch { analyses.delete(id); all = analyses.all() } }
+                IconAction(R.drawable.ic_close, "Delete $title") { scope.launch {
+                    if (session.state.value.savedAs == id) session.savedAs(null) // or the board on show would be kept anew
+                    analyses.delete(id)
+                    all = analyses.all()
+                } }
             }
         }
     }

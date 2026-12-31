@@ -71,17 +71,20 @@ import kotlinx.coroutines.withContext
 
 /**
  * Moves beside the game: ones the user tries, or a line the engine had in mind. positions[0] is the game's, at `base`.
- * quiz: where a better move than the one played there is to be found. told: the engine's line, if this is one.
+ * quiz: where a better move than the one played there is to be found; hints: 1 shows the piece it is, 2 where to as well.
+ * told: the engine's line, if this is one.
  */
-private data class Beside(val base: Int, val positions: List<Explored>, val at: Int = 0, val quiz: Int? = null, val hint: Boolean = false, val told: Told? = null) {
+private data class Beside(val base: Int, val positions: List<Explored>, val at: Int = 0, val quiz: Int? = null, val hints: Int = 0, val told: Told? = null) {
     val asking get() = quiz == at && told == null
     /** The move shown is the user's own. */
     val tried get() = told == null && at > 0
 }
 
-/** A line of the engine's, from positions[from] on. best: what should have been played there, else what could follow. */
-private class Told(val from: Int, val best: Boolean, val eval: Eval, val text: String)
+/** A line of the engine's, from positions[from] on. since: where the best moves begin, if it is of what should have been
+ *  played, each asked for after the last; null for what could follow. */
+private class Told(val from: Int, val since: Int?, val eval: Eval, val text: String) { val best get() = since != null }
 
+private const val LINE = 6 // moves of the engine's told at once
 private const val PLAY_ON_MS = 1800 // for the moves on the way to the next key move, however many, within the limits below
 private const val STEP_LEAST_MS = 110
 private const val STEP_MOST_MS = 320
@@ -151,17 +154,25 @@ fun ReviewBoard(open: OpenGame, report: GameReport, side: Boolean?, flipped: Boo
             else -> goTo(on.base + at, silent = at == 0) // back in the game
         }
     }
-    fun playOut(from: Beside, moves: List<String>, best: Boolean, eval: Eval, text: String) {
+    fun playOut(from: Beside, moves: List<String>, since: Int?, eval: Eval, text: String) {
         val positions = moves.fold(from.positions) { all, uci -> if (uci in all.last().legalMoves) all + play(all.last(), uci) else all }
         if (positions.size == from.positions.size) return
-        val told = Told(from.positions.lastIndex, best, eval, text)
+        val told = Told(from.positions.lastIndex, since, eval, text)
         beside = Beside(from.base, positions, told.from, told = told)
         playing = told
     }
-    fun ask(of: Beside) { playing = null; beside = of.copy(positions = of.positions.take(of.at + 1), quiz = of.at, hint = false, told = null) }
+    fun ask(of: Beside) { playing = null; beside = of.copy(positions = of.positions.take(of.at + 1), quiz = of.at, hints = 0, told = null) }
     fun askAgain() = ask(Beside(index - 1, listOf(move!!.played.position)))
 
     val shown = aside?.let { it.positions[it.at] } ?: report.positions[index]
+    // On from a best move the engine finds the next one, however far that goes; and what a hint is about, where that is not known.
+    val sought = shown.takeIf { aside != null && (aside.told?.best == true || aside.asking && !aside.tried) && evalOf(it) == null }
+    LaunchedEffect(sought?.fen) {
+        if (sought == null) return@LaunchedEffect
+        try { known[sought.fen] = actions.evaluate(sought) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (_: Exception) {} // without the engine there is the line it had in mind before
+    }
     fun attempt(uci: String) {
         heading.value = null
         playing = null
@@ -203,13 +214,16 @@ fun ReviewBoard(open: OpenGame, report: GameReport, side: Boolean?, flipped: Boo
     BackHandler { heading.value = null; if (beside != null) goTo(index) else show(null) }
 
     var lastEval by remember { mutableStateOf<Eval?>(null) } // the bar waits there for the next
-    val eval = (aside?.told?.eval ?: evalOf(shown)?.eval ?: lastEval).also { SideEffect { lastEval = it } }
+    val eval = (aside?.told?.let { if (it.best) evalOf(shown)?.eval ?: it.eval else it.eval } ?: evalOf(shown)?.eval ?: lastEval).also { SideEffect { lastEval = it } }
     val marks = when {
         aside?.told != null -> {
-            val best = MoveClass.BEST.takeIf { aside.told.best && aside.at == aside.told.from + 1 }
-            Marks(moveTint(shown.move, best, look.theme), badge = best?.takeIf { settings.badges }?.let { toSquare(shown.move!!) to it }, endings = endings(shown))
+            val best = MoveClass.BEST.takeIf { aside.told.since != null && aside.at > aside.told.since }
+            val next = evalOf(shown)?.best?.takeIf { best != null && settings.bestArrows }?.let { Arrow(fromSquare(it), toSquare(it), ArrowKind.NEXT) }
+            Marks(moveTint(shown.move, best, look.theme), listOfNotNull(next), badge = best?.takeIf { settings.badges }?.let { toSquare(shown.move!!) to it }, endings = endings(shown))
         }
-        aside?.asking == true -> Marks(if (aside.hint) evalOf(shown)?.best?.let { mapOf(fromSquare(it) to ReplySquare) }.orEmpty() else emptyMap())
+        aside?.asking == true -> evalOf(shown)?.best?.takeIf { aside.hints > 0 }?.let {
+            Marks(mapOf(fromSquare(it) to ReplySquare), if (aside.hints > 1) listOf(Arrow(fromSquare(it), toSquare(it), ArrowKind.BEST)) else emptyList())
+        } ?: Marks()
         aside == null && move == null -> Marks()
         else -> { // a move has the same arrows whether it was played or is tried, and one that is tried the answer to it too
             val wrong = aside != null && aside.quiz == aside.at - 1 && verdict?.bad == true // what was better is still asked for
@@ -245,11 +259,15 @@ fun ReviewBoard(open: OpenGame, report: GameReport, side: Boolean?, flipped: Boo
             when {
                 onTheWay -> CoachBubble(null)
                 aside?.told != null -> {
-                    val first = aside.positions[aside.told.from + 1]
-                    CoachBubble(aside.told.text, verdict = MoveClass.BEST.takeIf { aside.told.best }, eval = aside.told.eval,
-                        title = if (aside.told.best) figured(first.san!!, !first.whiteToMove) + AnnotatedString(" is best") else AnnotatedString("Here is what could follow"))
+                    // Along the best moves, the one shown; its line is what comes after it.
+                    val since = aside.told.since
+                    val on = if (since == null) aside.told.from + 1 else maxOf(aside.at, since + 1)
+                    val best = aside.positions[on]
+                    val text = if (since == null || on == aside.told.from + 1) aside.told.text else written(aside.positions[on - 1], aside.positions.drop(on).take(LINE).map { it.move!! })
+                    CoachBubble(text, verdict = MoveClass.BEST.takeIf { since != null }, eval = if (since == null) aside.told.eval else eval,
+                        title = if (since != null) figured(best.san!!, !best.whiteToMove) + AnnotatedString(" is best") else AnnotatedString("Here is what could follow"))
                 }
-                aside?.asking == true -> CoachBubble(if (aside.hint) "Look at the marked piece. Where does it belong?" else "Find a better move for ${if (shown.whiteToMove) "White" else "Black"}.", title = AnnotatedString("Your turn"))
+                aside?.asking == true -> CoachBubble(if (aside.hints > 1) "That is the move. Play it to see why." else if (aside.hints > 0) "Look at the marked piece. Where does it belong?" else "Find a better move for ${if (shown.whiteToMove) "White" else "Black"}.", title = AnnotatedString("Your turn"))
                 failed -> CoachBubble(if (engineReady()) "The engine did not answer. Try another move, or resume the game." else "I need the engine to judge that. You can download it in the settings.", title = figured(shown.san!!, !shown.whiteToMove))
                 aside != null -> CoachBubble(when {
                     verdict == null -> null // thinking: the ring on the board says so
@@ -274,28 +292,30 @@ fun ReviewBoard(open: OpenGame, report: GameReport, side: Boolean?, flipped: Boo
         bottom = {
             Row(Modifier.fillMaxWidth().padding(8.dp), Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val part = Modifier.weight(1f)
-                val line = advice?.show.orEmpty().take(6)
+                val line = advice?.show.orEmpty().take(LINE)
                 when {
                     aside?.told != null -> BarItem(R.drawable.ic_play, "Replay", part) {
-                        val again = Told(aside.told.from, aside.told.best, aside.told.eval, aside.told.text) // another one, to start over
+                        val again = Told(aside.told.from, aside.told.since, aside.told.eval, aside.told.text) // another one, to start over
                         beside = aside.copy(at = again.from, told = again)
                         playing = again
                     }
-                    aside?.asking == true -> BarItem(R.drawable.ic_explain, "Hint", part, enabled = !aside.hint) { beside = aside.copy(hint = true) }
+                    aside?.asking == true -> BarItem(R.drawable.ic_explain, "Hint", part, enabled = aside.hints < 2 && evalOf(shown)?.best != null) { beside = aside.copy(hints = aside.hints + 1) }
                     verdict?.bad == true && line.isNotEmpty() -> BarItem(R.drawable.ic_turn, "Show", part) {
-                        playOut(aside?.run { copy(positions = positions.take(at + 1)) } ?: Beside(index, listOf(shown)), line, false, played!!.after.eval, written(shown, line))
+                        playOut(aside?.run { copy(positions = positions.take(at + 1)) } ?: Beside(index, listOf(shown)), line, null, played!!.after.eval, written(shown, line))
                     }
                     else -> BarItem(R.drawable.ic_explain, if (explained) "Less" else "Explain", part, enabled = advice != null) { explained = !explained }
                 }
-                // Where to find the move the Best button plays: before the move shown, or here while it is being asked for.
-                val from = if (aside?.asking == true) aside else aside?.run { copy(positions = positions.take(at)) } ?: Beside(index - 1, listOfNotNull(played?.position))
-                val best = if (aside?.asking == true) evalOf(shown)?.lines?.firstOrNull()
+                // Where to find the move the Best button plays: before the move shown, or here while it is being asked for, or
+                // on from the best move it played last.
+                val here = aside?.asking == true || aside?.told?.best == true
+                val from = if (here) aside!!.run { copy(positions = positions.take(at + 1)) } else aside?.run { copy(positions = positions.take(at)) } ?: Beside(index - 1, listOfNotNull(played?.position))
+                val best = if (here) evalOf(shown)?.lines?.firstOrNull()
                     else played?.before?.lines?.firstOrNull()?.takeIf { aside?.told == null && !played.isBest && verdict != MoveClass.BOOK }
                 BarItem(R.drawable.ic_best, "Best", part, enabled = best != null) {
                     val before = from.positions.last()
                     val idea = ideaOf(before, best!!)?.second
                     val why = if (idea != null && idea.weight > 0) "This ${idea.present}. " else ""
-                    playOut(from, best.moves.take(6), true, best.eval, why + written(before, best.moves.take(6)))
+                    playOut(from, best.moves.take(LINE), aside?.told?.since ?: from.positions.lastIndex, best.eval, why + written(before, best.moves.take(LINE)))
                 }
                 BarItem(R.drawable.ic_retry, "Retry", part, enabled = if (aside == null) move != null else !aside.asking) {
                     heading.value = null

@@ -1,8 +1,15 @@
 package com.lhacenmed.chessreview.ui.game
 
-import androidx.activity.compose.BackHandler
 import android.content.Context
 import android.content.Intent
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -13,6 +20,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,9 +46,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -52,6 +60,7 @@ import com.lhacenmed.chessreview.chess.moveNumber
 import com.lhacenmed.chessreview.games.Library
 import com.lhacenmed.chessreview.games.OpenGame
 import com.lhacenmed.chessreview.games.Player
+import com.lhacenmed.chessreview.games.UNFINISHED
 import com.lhacenmed.chessreview.look.rememberBoardLook
 import com.lhacenmed.chessreview.settings.Settings
 import com.lhacenmed.chessreview.sound.Sound
@@ -63,6 +72,7 @@ import com.lhacenmed.chessreview.ui.board.Marks
 import com.lhacenmed.chessreview.ui.board.figured
 import com.lhacenmed.chessreview.ui.board.moveTint
 import com.lhacenmed.chessreview.ui.design.BarItem
+import com.lhacenmed.chessreview.ui.design.Beaten
 import com.lhacenmed.chessreview.ui.design.ControlBar
 import com.lhacenmed.chessreview.ui.design.Corners
 import com.lhacenmed.chessreview.ui.design.Green
@@ -156,7 +166,8 @@ fun GameScreen(open: OpenGame, onTop: Boolean, reviewed: Int?, settings: Setting
     fun PlayerRow(white: Boolean) {
         val name = if (white) game.white else game.black
         val player = rememberPlayer(library, name, game)
-        PlayerBar(player, name, if (white) game.whiteRating else game.blackRating, parsed.clock(white, index), white, dim = game.winner == if (white) 'b' else 'w', open = openPlayer) {
+        PlayerBar(player, name, if (white) game.whiteRating else game.blackRating, parsed.clock(white, index), white, dim = position.whiteToMove != white, open = openPlayer,
+            result = if (index == last && stage != Stage.ARRIVED && game.ending != UNFINISHED) Result.of(game.winner, white) else null) {
             if (moved) Taken(lost(parsed.positions[0].fen, position.fen, !white), lead(position.fen, white))
             else if ((if (white) game.whiteRating else game.blackRating) > 0) Rating(game.timeClass, if (white) game.whiteRating else game.blackRating, open.ratingChanges.let { if (white) it.first else it.second }, ending)
         }
@@ -235,9 +246,19 @@ internal fun GameStrip(line: List<Explored>, index: Int, goTo: (Int) -> Unit) {
 fun TitleBadge(title: String) = Text(title, style = Type.tiny, color = Color.White,
     modifier = Modifier.padding(end = 5.dp).clip(RoundedCornerShape(2.dp)).background(Color(0xFF8A2C2C)).padding(horizontal = 4.dp, vertical = 1.dp))
 
-/** A player beside the board: who, how strong, and the time they had left. below: what there is to say under that. */
+/** How a game ended for one of its players. */
+internal enum class Result(val said: String, val color: Color) {
+    WON("WON", Green), LOST("LOST", Beaten), DREW("DRAW", Beaten);
+    companion object {
+        /** winner: 'w', 'b', or null for a draw. */
+        fun of(winner: Char?, white: Boolean) = if (winner == null) DREW else if ((winner == 'w') == white) WON else LOST
+    }
+}
+
+/** A player beside the board: who, how strong, and the time they had left, with how it ended for them before it once it has.
+ *  below: what there is to say under that. */
 @Composable
-internal fun PlayerBar(player: Player?, name: String, rating: Int, clock: String?, white: Boolean, dim: Boolean, open: ((String) -> Unit)? = null,
+internal fun PlayerBar(player: Player?, name: String, rating: Int, clock: String?, white: Boolean, dim: Boolean, open: ((String) -> Unit)? = null, result: Result? = null,
                        below: @Composable () -> Unit) = BoxWithConstraints {
     val roomy = maxWidth > 300.dp // beside the board, the name comes first
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
@@ -252,14 +273,31 @@ internal fun PlayerBar(player: Player?, name: String, rating: Int, clock: String
                 if (rating > 0) Text("($rating)", style = Type.body, color = palette.textMuted, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
                 if (roomy) {
                     player?.country?.let { Hint(countryName(it)) { Flag(it) } }
-                    Flair(player)
+                    if (result == null) Flair(player) // else the name needs the room
                 }
             }
             Row(Modifier.height(18.4.dp), verticalAlignment = Alignment.CenterVertically) { below() }
         }
-        // Each side's own colour, all along; dimmed for the one who lost, or while it stands.
-        if (clock != null) Box(Modifier.size(if (roomy) 106.dp else 72.dp, 34.dp).alpha(if (dim) 0.45f else 1f).clip(Corners.small).background(if (white) Color.White else Color(0xFF1C1B19)).padding(end = if (roomy) 22.dp else 10.dp), Alignment.CenterEnd) {
-            Text(clock, style = Type.body, maxLines = 1, color = if (white) Color(0xFF2F2D2A) else Color.White)
+        Row(Modifier.height(34.dp).clip(Corners.small)) {
+            val motion = MaterialTheme.motionScheme
+            // It opens out of the clock, which gives it some of its room.
+            val shown = remember { mutableStateOf(result) }
+            if (result != null) shown.value = result // as it was, while it goes
+            AnimatedVisibility(result != null, enter = expandHorizontally(motion.defaultSpatialSpec(), Alignment.Start) + fadeIn(motion.defaultEffectsSpec()),
+                exit = shrinkHorizontally(motion.fastSpatialSpec(), Alignment.Start) + fadeOut(motion.fastEffectsSpec())) {
+                shown.value?.let {
+                    Box(Modifier.fillMaxHeight().background(it.color).padding(horizontal = if (roomy) 10.dp else 6.dp), Alignment.Center) {
+                        Text(it.said, style = Type.label, color = Color.White, maxLines = 1)
+                    }
+                }
+            }
+            // Each side's own colour, all along; dimmed while it is the other's turn.
+            val lit by animateFloatAsState(if (dim) 0.45f else 1f, motion.defaultEffectsSpec(), label = "turn")
+            val width by animateDpAsState(if (!roomy) 72.dp else if (result != null) 64.dp else 106.dp, motion.defaultSpatialSpec(), label = "clock")
+            val end by animateDpAsState(if (roomy && result == null) 22.dp else 12.dp, motion.defaultSpatialSpec(), label = "clock")
+            if (clock != null) Box(Modifier.width(width).fillMaxHeight().graphicsLayer { alpha = lit }.background(if (white) Color.White else Color(0xFF1C1B19)).padding(end = end.coerceAtLeast(0.dp)), Alignment.CenterEnd) {
+                Text(clock, style = Type.body, maxLines = 1, color = if (white) Color(0xFF2F2D2A) else Color.White)
+            }
         }
     }
 }

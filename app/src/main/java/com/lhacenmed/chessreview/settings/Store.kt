@@ -92,8 +92,9 @@ private val RENAMED = mapOf("boards/blue" to "dark_blue", "boards/cornflower" to
 private const val KEPT_POSITIONS = 400 // of a game's positions, the latest kept between runs
 
 /** The latest capture and the game memory from before it: what the board shows after a restart. game: the game's
- *  positions through the capture (empty if it is not legal); before: how many of them came before it. */
-data class Saved(val capture: Capture, val earlier: GameMemory?, val game: List<Explored> = emptyList(), val before: Int = 0)
+ *  positions through the capture (empty if it is not legal); before: how many of them came before it; scan: what it is kept as,
+ *  see Analyses. */
+data class Saved(val capture: Capture, val earlier: GameMemory?, val game: List<Explored> = emptyList(), val before: Int = 0, val scan: Long? = null)
 
 /** What the app keeps between runs, in its private files, as state the screen and the capture service share. */
 class Store(private val context: Context) {
@@ -192,6 +193,7 @@ class Store(private val context: Context) {
             .put("earlierLost", saved.earlier?.lostCastling ?: JSONObject.NULL)
             .put("game", JSONArray(saved.game.takeLast(KEPT_POSITIONS).map(::write)))
             .put("before", (saved.before - maxOf(0, saved.game.size - KEPT_POSITIONS)).coerceAtLeast(0))
+            .put("scan", saved.scan ?: JSONObject.NULL)
         writer.execute {
             val partial = File(captureFile.path + ".part")
             partial.writeText(json.toString())
@@ -215,7 +217,7 @@ class Store(private val context: Context) {
         val positions = json.optJSONArray("game") ?: JSONArray()
         val game = (0 until positions.length()).fold(emptyList<Explored>()) { line, i -> line + read(positions.getJSONObject(i), line.lastOrNull()) }
         return Saved(capture, text("earlierBoard")?.let { GameMemory(it, text("earlierLost") ?: "") }, game,
-            json.optInt("before", 0))
+            json.optInt("before", 0), if (json.isNull("scan")) null else json.getLong("scan"))
     }
 }
 

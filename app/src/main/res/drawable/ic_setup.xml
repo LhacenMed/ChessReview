@@ -1,5 +1,8 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <!-- In the middle by what is drawn: the pencil itself reaches from 4 to 19.1 across and from 5.9 to 20 down. -->
+    <group android:translateX="0.44" android:translateY="-0.94">
     <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.75"
         android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M4,20h4L18.5,9.5a2.1,2.1 0,0 0,-3 -3L5,17v3 M13.5,8.5l2,2" />
+    </group>
 </vector>

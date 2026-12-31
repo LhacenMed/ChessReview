@@ -1,6 +1,14 @@
 package com.lhacenmed.chessreview.ui.design
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -55,7 +63,19 @@ import kotlinx.coroutines.flow.collectLatest
 /** disc: behind it, where it lies over a picture. */
 @Composable
 fun IconAction(icon: Int, label: String, modifier: Modifier = Modifier, disc: Color = Color.Transparent, onClick: () -> Unit) {
-    IconButton(onClick, modifier, colors = IconButtonDefaults.iconButtonColors(containerColor = disc)) { Icon(painterResource(icon), label, Modifier.size(24.dp), tint = palette.icon) }
+    IconButton(onClick, modifier, colors = IconButtonDefaults.iconButtonColors(containerColor = disc)) {
+        Swapped(icon to label) { (icon, label) -> Icon(painterResource(icon), label, Modifier.size(24.dp), tint = palette.icon) }
+    }
+}
+
+/** Something small in a place of its own: another gives way to it, fading and growing in. */
+@Composable
+fun <T> Swapped(what: T, modifier: Modifier = Modifier, content: @Composable (T) -> Unit) {
+    val motion = MaterialTheme.motionScheme
+    AnimatedContent(what, modifier, label = "swap", contentAlignment = Alignment.Center, transitionSpec = {
+        (fadeIn(motion.defaultEffectsSpec()) + scaleIn(motion.defaultSpatialSpec(), 0.7f)) togetherWith
+            (fadeOut(motion.fastEffectsSpec()) + scaleOut(motion.fastSpatialSpec(), 0.7f)) using SizeTransform(clip = false)
+    }) { content(it) }
 }
 
 /** An arrow through the moves: held down, it goes on. */
@@ -165,14 +185,17 @@ fun BarItem(icon: Int, label: String, modifier: Modifier = Modifier, enabled: Bo
     }
 }
 
-/** A small choice that is on or off. role: RadioButton for one out of several. */
+/** A small choice that is on or off. role: RadioButton for one out of several. end: an icon after its name. */
 @Composable
-fun Chip(label: String, selected: Boolean, icon: Int? = null, role: Role = Role.Checkbox, onClick: () -> Unit) {
-    val text = if (selected) Color.White else palette.textSecondary
-    Row(Modifier.height(36.dp).clip(Corners.medium).background(if (selected) Green else palette.selected)
+fun Chip(label: String, selected: Boolean, icon: Int? = null, role: Role = Role.Checkbox, modifier: Modifier = Modifier, end: Int? = null, onClick: () -> Unit) {
+    val motion = MaterialTheme.motionScheme
+    val text by animateColorAsState(if (selected) Color.White else palette.textSecondary, motion.fastEffectsSpec(), label = "chip")
+    val ground by animateColorAsState(if (selected) Green else palette.selected, motion.fastEffectsSpec(), label = "chip")
+    Row(modifier.height(36.dp).clip(Corners.medium).background(ground)
         .selectable(selected, role = role, onClick = onClick).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         if (icon != null) Icon(painterResource(icon), null, Modifier.size(15.dp), tint = text)
-        Text(label, style = Type.label, color = text)
+        Text(label, style = Type.label, color = text, maxLines = 1)
+        if (end != null) Icon(painterResource(end), null, Modifier.size(13.dp), tint = text)
     }
 }

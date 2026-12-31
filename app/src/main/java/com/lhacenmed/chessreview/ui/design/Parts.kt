@@ -1,13 +1,7 @@
 package com.lhacenmed.chessreview.ui.design
 
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.Flow
-import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.ScrollState
 import android.os.Build
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,13 +11,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.KeyboardActionHandler
@@ -41,9 +38,11 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,6 +64,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.lhacenmed.chessreview.R
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 
 /** What every dialog stands on. */
@@ -149,11 +150,15 @@ fun rememberTabListState(): LazyListState {
     return list
 }
 
-/** What a page that scrolls holds. */
+/** A page that scrolls under its title. foot: what stays under it, at the bottom of the screen. */
 @Composable
-fun ColumnScope.Page(content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.weight(1f).align(Alignment.CenterHorizontally).verticalScroll(rememberTabScrollState()).widthIn(max = 600.dp).fillMaxWidth()
-        .padding(horizontal = 12.dp).padding(bottom = 24.dp), content = content)
+fun Page(title: String, back: (() -> Unit)? = null, foot: @Composable ColumnScope.() -> Unit = {}, content: @Composable ColumnScope.() -> Unit) = Screen(underTop = true) {
+    val scroll = rememberTabScrollState()
+    Barred({ scroll.value > 0 }, Modifier.weight(1f), bar = { TopBar(title, back) }) { room ->
+        Column(Modifier.align(Alignment.TopCenter).fillMaxHeight().verticalScroll(scroll).padding(room).widthIn(max = 600.dp).fillMaxWidth()
+            .padding(horizontal = 12.dp).padding(bottom = 24.dp), content = content)
+    }
+    foot()
 }
 
 /** A row of a section that leads somewhere. first: there is none above it. */
@@ -186,11 +191,15 @@ fun Input(text: TextFieldState, modifier: Modifier = Modifier, label: String? = 
         lineLimits = if (submit != null) TextFieldLineLimits.SingleLine else lines,
         shape = Corners.large)
 
+/** Of what lies over a list. */
+@Composable
+fun barColor() = if (palette.picture == null) palette.top else palette.bar
+
 /** The background of what lies over a list: its rows shine through, blurred, once some are under it.
  *  offset: how far down the list it lies. */
 @Composable
 fun Modifier.blurring(rows: GraphicsLayer, offset: () -> Float = { 0f }, under: () -> Boolean): Modifier {
-    val color = if (palette.picture == null) palette.top else palette.bar
+    val color = barColor()
     val blurred = rememberGraphicsLayer()
     return clipToBounds().drawBehind {
         drawRect(color)

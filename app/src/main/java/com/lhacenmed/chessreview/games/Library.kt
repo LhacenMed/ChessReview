@@ -10,6 +10,7 @@ import com.lhacenmed.chessreview.platform.PlatformError
 import com.lhacenmed.chessreview.platform.told
 import com.lhacenmed.chessreview.review.PositionEval
 import com.lhacenmed.chessreview.settings.Store
+import java.io.Closeable
 import java.io.IOException
 import java.time.Instant
 import java.time.ZoneOffset
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -40,22 +42,43 @@ private const val VISITED_MONTHS = 2 // of someone else's games: the latest, and
 private const val CHECK_KEEPS = 5 * 60_000L // milliseconds; how long the platform is not asked again unless the user wants it
 private const val PLAYER_KEEPS = 3 * 24 * 3600_000L // milliseconds; pictures and flairs change
 
-/** Which games to list. Null or empty: any. */
-data class GameFilter(val timeClass: String? = null, val outcome: Outcome? = null, val reviewed: Boolean = false, val opponent: String = "")
-
-enum class Outcome(val title: String) { WON("Won"), LOST("Lost"), DRAWN("Drawn") }
-
 /** What the games on the phone say. ratings: the linked player's latest by time class, the last played first. */
 data class Standing(val games: Int, val ratings: List<Pair<String, Int>>)
 
-/** How loading games goes. done of total: months. */
-/** What is shown of another player: their page, if it could be had, and their latest games with their PGNs. */
-class Visit(val about: About?, val games: List<Pair<Game, String>>)
+/** Where games can be looked for: the linked player's, or those of someone who is visited. */
+interface Games {
+    /** Whose they are: how they went is told from their side. */
+    val of: String
+    suspend fun games(filter: GameFilter, limit: Int): List<Game>
+    suspend fun tally(filter: GameFilter): Tally
+}
 
+/** Someone else's page, if it could be had, and their games, which are not kept: the latest months first, older ones as they
+ *  are asked for. */
+class Visit internal constructor(override val of: String, val about: About?, private val platform: Platform, private val months: List<String>, private val db: Database) : Games, Closeable {
+    private val loaded = MutableStateFlow(emptySet<String>())
+    /** Goes up as games come in. */
+    val changes: Flow<Int> = loaded.map { it.size }
+
+    /** The latest month not loaded yet that such games can be of; null if there is none. */
+    fun next(filter: GameFilter = GameFilter()): String? = months.lastOrNull { it !in loaded.value && filter.mayHave(it) }
+
+    suspend fun load(month: String) = withContext(Dispatchers.IO) {
+        db.saveMonth(month, platform.games(of, month), whole = true)
+        loaded.update { it + month }
+    }
+
+    override suspend fun games(filter: GameFilter, limit: Int) = withContext(Dispatchers.IO) { db.games(of, filter, limit) }
+    override suspend fun tally(filter: GameFilter) = withContext(Dispatchers.IO) { db.tally(of, filter) }
+    suspend fun game(url: String): Pair<Game, String>? = withContext(Dispatchers.IO) { db.game(url) }
+    override fun close() = db.close()
+}
+
+/** How loading games goes. done of total: months. */
 data class Sync(val running: Boolean = false, val done: Int = 0, val total: Int = 0, val error: String? = null)
 
 /** The linked player's games and the reviews made of them, kept on the phone. */
-class Library(private val context: Context, private val store: Store, private val scope: CoroutineScope) {
+class Library(private val context: Context, private val store: Store, private val scope: CoroutineScope) : Games {
     private val db = Database(context)
     private var syncing: Job? = null
     private val platform get() = store.settings.value.platform
@@ -136,8 +159,12 @@ class Library(private val context: Context, private val store: Store, private va
         }
     }
 
-    suspend fun games(filter: GameFilter, limit: Int): List<Game> = withContext(Dispatchers.IO) {
-        db.games(store.settings.value.account.orEmpty(), filter, limit).also { listed = Triple(filter, limit, it) }
+    override val of get() = store.settings.value.account.orEmpty()
+
+    override suspend fun tally(filter: GameFilter): Tally = withContext(Dispatchers.IO) { db.tally(of, filter) }
+
+    override suspend fun games(filter: GameFilter, limit: Int): List<Game> = withContext(Dispatchers.IO) {
+        db.games(of, filter, limit).also { listed = Triple(filter, limit, it) }
     }
 
     /** Keeps the first game of a PGN, for its review, out of the player's history. Returns where it is; one of theirs that is
@@ -218,8 +245,9 @@ class Library(private val context: Context, private val store: Store, private va
     suspend fun visit(username: String): Visit = withContext(Dispatchers.IO) {
         val about = try { platform.about(platform.page(username, JSONObject())) } catch (_: Exception) { null } // the games are what matters
         val months = platform.months(username).ifEmpty { platform.player(username); emptyList() } // says so if there is no such player
-        val games = months.asReversed().take(VISITED_MONTHS).flatMap { platform.games(username, it) }
-        Visit(about, games.sortedByDescending { it.first.endTime })
+        Visit(username, about, platform, months, Database(context, null)).also { visit -> // in memory: it goes with the page
+            try { repeat(VISITED_MONTHS) { visit.next()?.let { visit.load(it) } } } catch (failed: Throwable) { visit.close(); throw failed }
+        }
     }
 
     /** Keeps a game seen on someone's page, to open and review it as any other. Not one of the linked player's list. */

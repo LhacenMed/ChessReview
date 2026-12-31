@@ -52,7 +52,6 @@ import com.lhacenmed.chessreview.games.About
 import com.lhacenmed.chessreview.games.Badge
 import com.lhacenmed.chessreview.games.Library
 import com.lhacenmed.chessreview.games.Standing
-import com.lhacenmed.chessreview.games.Sync
 import com.lhacenmed.chessreview.look.rememberBoardLook
 import com.lhacenmed.chessreview.settings.Settings
 import com.lhacenmed.chessreview.ui.board.drawPiece
@@ -81,7 +80,7 @@ import kotlin.math.roundToInt
 
 /** A player on top of their games: the linked one, or anyone whose name was tapped. about: their page, null until it is had. */
 @Composable
-fun Profile(library: Library, account: String, settings: Settings, standing: Standing?, sync: Sync, about: About?) = BoxWithConstraints(Modifier.fillMaxWidth()) {
+fun Profile(library: Library, account: String, settings: Settings, standing: Standing?, about: About?) = BoxWithConstraints(Modifier.fillMaxWidth()) {
     val player = rememberPlayer(library, account)
     val columns = maxOf(5, (maxWidth / 90.dp).toInt())
     val square = maxWidth / columns
@@ -141,15 +140,17 @@ fun Profile(library: Library, account: String, settings: Settings, standing: Sta
                 } }
             }
         }
-        Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 28.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Game History", style = Type.heading, color = palette.textPrimary)
-            if (standing != null) Text("%,d".format(standing.games), style = Type.label, color = palette.textSecondary,
-                modifier = Modifier.padding(start = 5.dp).clip(Corners.medium).background(palette.textPrimary.copy(alpha = 0.1f)).padding(horizontal = 5.dp, vertical = 1.dp))
-            Spacer(Modifier.weight(1f))
-            Text("Accuracy", style = Type.body, color = palette.textSecondary)
-        }
-        SyncState(sync)
     }
+}
+
+/** Over the games of a profile. */
+@Composable
+internal fun HistoryTitle(standing: Standing?) = Row(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Text("Game History", style = Type.heading, color = palette.textPrimary)
+    if (standing != null) Text("%,d".format(standing.games), style = Type.label, color = palette.textSecondary,
+        modifier = Modifier.padding(start = 5.dp).clip(Corners.medium).background(palette.textPrimary.copy(alpha = 0.1f)).padding(horizontal = 5.dp, vertical = 1.dp))
+    Spacer(Modifier.weight(1f))
+    Text("Accuracy", style = Type.body, color = palette.textSecondary)
 }
 
 private val DATE = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH)

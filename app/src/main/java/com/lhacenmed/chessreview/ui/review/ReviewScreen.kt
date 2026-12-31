@@ -68,8 +68,8 @@ import com.lhacenmed.chessreview.R
 import com.lhacenmed.chessreview.chess.Explored
 import com.lhacenmed.chessreview.games.Game
 import com.lhacenmed.chessreview.games.Library
-import com.lhacenmed.chessreview.games.Player
 import com.lhacenmed.chessreview.games.OpenGame
+import com.lhacenmed.chessreview.games.Player
 import com.lhacenmed.chessreview.look.rememberBoardLook
 import com.lhacenmed.chessreview.review.Eval
 import com.lhacenmed.chessreview.review.GameReport
@@ -91,6 +91,8 @@ import com.lhacenmed.chessreview.ui.board.moveTint
 import com.lhacenmed.chessreview.ui.coach.CoachBubble
 import com.lhacenmed.chessreview.ui.coach.MARK
 import com.lhacenmed.chessreview.ui.design.Backdrop
+import com.lhacenmed.chessreview.ui.design.Barred
+import com.lhacenmed.chessreview.ui.design.Beaten
 import com.lhacenmed.chessreview.ui.design.BlackSide
 import com.lhacenmed.chessreview.ui.design.Corners
 import com.lhacenmed.chessreview.ui.design.Divider
@@ -277,52 +279,57 @@ private fun Progress(done: Float, cancel: () -> Unit) {
 
 @Composable
 private fun Summary(open: OpenGame, report: GameReport, index: Int, flipped: Boolean, settings: Settings, library: Library, actions: ReviewActions,
-                    body: Modifier, drawn: () -> Float, goTo: (Int) -> Unit, playTo: (Int) -> Unit) = Screen {
+                    body: Modifier, drawn: () -> Float, goTo: (Int) -> Unit, playTo: (Int) -> Unit) = Screen(underTop = true) {
     val game = open.game!!
     val context = LocalContext.current
+    fun frame(side: Char) = if (game.winner == side) Green else Beaten // who won
     var all by rememberSaveable { mutableStateOf(true) }
-    TopBar("Game Review", actions.back) {
-        IconAction(R.drawable.ic_analysis, "Analysis board") { actions.analyse(0, flipped, emptyList()) }
-        IconAction(R.drawable.ic_settings, "Review settings", onClick = actions.openSettings)
-    }
-    Column(body.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-        Column(Modifier.widthIn(max = 600.dp).padding(horizontal = 12.dp).padding(bottom = 16.dp)) {
-            CoachBubble(report.summary, Modifier.padding(top = 4.dp), margin = 0.dp)
-            EvalGraph(report, Modifier.padding(top = 16.dp), drawn, goTo)
-            Sides({ Name(library, game, game.white, actions.openPlayer) }, { Name(library, game, game.black, actions.openPlayer) }, top = 14)
-            Sides({ Portrait(library, game, game.white, Color.White, actions.openPlayer) }, { Portrait(library, game, game.black, Color.Black, actions.openPlayer) }, "Players", top = 6)
-            Sides({ Figure("%.1f".format(report.white.accuracy), true) }, { Figure("%.1f".format(report.black.accuracy), false) }, "Accuracy", top = 12)
-            Divider(Modifier.padding(vertical = 14.dp))
-            for (verdict in MoveClass.entries) {
-                val counts = listOf(report.white, report.black).map { it.counts[verdict] ?: 0 }
-                if ((!all || verdict == MoveClass.FORCED) && counts.sum() == 0) continue
-                @Composable
-                fun Count(white: Boolean) {
-                    val count = counts[if (white) 0 else 1]
-                    val first = report.moves.indexOfFirst { it.verdict == verdict && it.played.white == white }
-                    Text("$count", style = Type.score, color = verdict.look.color, textAlign = TextAlign.Center,
-                        modifier = Modifier.clip(Corners.medium).clickable(first >= 0, "Show the first", Role.Button) { playTo(first + 1) }
-                            .widthIn(min = 72.dp).padding(vertical = 7.dp))
+    val scroll = rememberScrollState()
+    Barred({ scroll.value > 0 }, Modifier.weight(1f), bar = {
+        TopBar("Game Review", actions.back) {
+            IconAction(R.drawable.ic_analysis, "Analysis board") { actions.analyse(0, flipped, emptyList()) }
+            IconAction(R.drawable.ic_settings, "Review settings", onClick = actions.openSettings)
+        }
+    }) { room ->
+        Column(body.fillMaxSize().verticalScroll(scroll).padding(room), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.widthIn(max = 600.dp).padding(horizontal = 12.dp).padding(bottom = 16.dp)) {
+                CoachBubble(report.summary, Modifier.padding(top = 4.dp), margin = 0.dp)
+                EvalGraph(report, Modifier.padding(top = 16.dp), drawn, goTo)
+                Sides({ Name(library, game, game.white, actions.openPlayer) }, { Name(library, game, game.black, actions.openPlayer) }, top = 14)
+                Sides({ Portrait(library, game, game.white, frame('w'), actions.openPlayer) }, { Portrait(library, game, game.black, frame('b'), actions.openPlayer) }, "Players", top = 6)
+                Sides({ Figure("%.1f".format(report.white.accuracy), true) }, { Figure("%.1f".format(report.black.accuracy), false) }, "Accuracy", top = 12)
+                Divider(Modifier.padding(vertical = 14.dp))
+                for (verdict in MoveClass.entries) {
+                    val counts = listOf(report.white, report.black).map { it.counts[verdict] ?: 0 }
+                    if ((!all || verdict == MoveClass.FORCED) && counts.sum() == 0) continue
+                    @Composable
+                    fun Count(white: Boolean) {
+                        val count = counts[if (white) 0 else 1]
+                        val first = report.moves.indexOfFirst { it.verdict == verdict && it.played.white == white }
+                        Text("$count", style = Type.score, color = verdict.look.color, textAlign = TextAlign.Center,
+                            modifier = Modifier.clip(Corners.medium).clickable(first >= 0, "Show the first", Role.Button) { playTo(first + 1) }
+                                .widthIn(min = 72.dp).padding(vertical = 7.dp))
+                    }
+                    Sides({ Count(true) }, { Count(false) }, verdict.title) { Badge(verdict, 26.dp) }
                 }
-                Sides({ Count(true) }, { Count(false) }, verdict.title) { Badge(verdict, 26.dp) }
-            }
-            Box(Modifier.fillMaxWidth(), Alignment.Center) {
-                IconAction(if (all) R.drawable.ic_up else R.drawable.ic_down, if (all) "Show only what was played" else "Show all") { all = !all }
-            }
-            Divider(Modifier.padding(bottom = 14.dp))
-            Sides({ Figure("${report.white.rating}", true) }, { Figure("${report.black.rating}", false) }, "Game Rating")
-            for (skill in Skill.entries) {
-                Sides({ SkillMark(report.white.phases[skill]) }, { SkillMark(report.black.phases[skill]) }, skill.title, top = 12)
-            }
-            report.opening?.let { Text(it, style = Type.caption, color = palette.textMuted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) }
-            Text("Reviewed at strength ${strength(open.depth ?: settings.depth)}", style = Type.caption, color = palette.textMuted, textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-            if (open.depth != settings.depth) SecondaryButton("Review at ${strength(settings.depth)}", Modifier.padding(top = 12.dp).fillMaxWidth()) { actions.review(true) }
-            Row(Modifier.padding(top = 16.dp), Arrangement.spacedBy(12.dp)) {
-                SecondaryButton("Share", Modifier.weight(1f)) {
-                    share(context, "${game.white} (${"%.1f".format(report.white.accuracy)}) vs ${game.black} (${"%.1f".format(report.black.accuracy)})${if (game.imported) "" else ": ${game.url}"}")
+                Box(Modifier.fillMaxWidth(), Alignment.Center) {
+                    IconAction(if (all) R.drawable.ic_up else R.drawable.ic_down, if (all) "Show only what was played" else "Show all") { all = !all }
                 }
-                SecondaryButton("All Games", Modifier.weight(1f), onClick = actions.allGames)
+                Divider(Modifier.padding(bottom = 14.dp))
+                Sides({ Figure("${report.white.rating}", true) }, { Figure("${report.black.rating}", false) }, "Game Rating")
+                for (skill in Skill.entries) {
+                    Sides({ SkillMark(report.white.phases[skill]) }, { SkillMark(report.black.phases[skill]) }, skill.title, top = 12)
+                }
+                report.opening?.let { Text(it, style = Type.caption, color = palette.textMuted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) }
+                Text("Reviewed at strength ${strength(open.depth ?: settings.depth)}", style = Type.caption, color = palette.textMuted, textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                if (open.depth != settings.depth) SecondaryButton("Review at ${strength(settings.depth)}", Modifier.padding(top = 12.dp).fillMaxWidth()) { actions.review(true) }
+                Row(Modifier.padding(top = 16.dp), Arrangement.spacedBy(12.dp)) {
+                    SecondaryButton("Share", Modifier.weight(1f)) {
+                        share(context, "${game.white} (${"%.1f".format(report.white.accuracy)}) vs ${game.black} (${"%.1f".format(report.black.accuracy)})${if (game.imported) "" else ": ${game.url}"}")
+                    }
+                    SecondaryButton("All Games", Modifier.weight(1f), onClick = actions.allGames)
+                }
             }
         }
     }

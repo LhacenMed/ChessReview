@@ -24,13 +24,13 @@ The code is in `app/src/main/java/com/lhacenmed/chessreview/`, in Kotlin and Jet
 | `engine/` | Stockfish over UCI, and the analyst that has it think about the position on screen |
 | `review/` | The verdicts (`MoveClass`), the coach's words and arrows (`Idea`, `Coach`), the report, the openings |
 | `platform/` | The sites whose players can be linked: what the app wants of one (`Platform`), how it is asked (`Web`), and a package for each, such as `chesscom`. See [Platforms](#platforms) |
-| `games/` | Games and players whatever their platform (`Game`, `Player`), the linked player's on the phone (`Library`, `Database`), pasted PGNs (`Import`) and the open review (`Reviews`) |
-| `analysis/` | The analysis board's game (`Session`) and the saved analyses |
+| `games/` | Games and players whatever their platform (`Game`, `Player`), the linked player's on the phone (`Library`, `Database`), looking for games by words or filters (`Search`), pasted PGNs (`Import`) and the open review (`Reviews`) |
+| `analysis/` | The analysis board's game (`Session`) and the saved analyses, which boards read from the screen join by themselves |
 | `look/` | Boards, pieces, backgrounds and themes (`Catalogue`, `Pictures`), and those of the linked account (`PlayerLook`) |
 | `settings/` | What is kept between runs |
 | `sound/` | Move sounds and the coach's voice |
 | `capture/` | The foreground service, the screen capture, the floating button, and loading the platforms' newest boards and pieces (`Newcomers`) |
-| `ui/` | The screens, in Jetpack Compose, a folder for each: `home`, `game`, `review`, `analysis`, `settings`. `design`, `board`, `coach` and `player` are what they are made of, and `Nav` moves between them |
+| `ui/` | The screens, in Jetpack Compose, a folder for each: `home`, `game`, `review`, `analysis`, `settings`. `design`, `board`, `coach` and `player` are what they are made of, and `nav` moves between them, see [NAVIGATION.md](NAVIGATION.md) |
 | `update/` | The in-app updater |
 | `assets/looks/`, `assets/coaches/` | The pictures and sounds, see below |
 

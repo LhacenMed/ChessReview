@@ -1,6 +1,16 @@
 package com.lhacenmed.chessreview.ui.analysis
 
 import androidx.compose.foundation.Canvas
+import com.lhacenmed.chessreview.ui.board.spring
+import com.lhacenmed.chessreview.ui.board.mix
+import com.lhacenmed.chessreview.ui.board.easeOut
+import com.lhacenmed.chessreview.ui.board.easeInOut
+import com.lhacenmed.chessreview.ui.board.Motion
+import com.lhacenmed.chessreview.ui.board.Held
+import com.lhacenmed.chessreview.ui.board.HELD_SCALE
+import com.lhacenmed.chessreview.ui.board.Flight
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -17,11 +27,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -90,10 +102,10 @@ internal fun paletteItemAt(at: Offset, side: Float, wide: Boolean): Char? {
  * it (beside it in a window wider than tall), as many as wanted, or placed by picking one and tapping squares. A piece dragged off the board is taken off.
  * The last place says whose turn it is, white's line for white.
  * A pasted FEN is put on the board; a PGN is a whole game, for `importGame` to open; it throws IllegalArgumentException if that cannot be read.
- * `done` gets the board by square (a1 = 0) and the side to move, and answers why it is not legal, or null.
+ * `done` gets the board by square (a1 = 0), the side to move and whether Black is at the bottom, and answers why it is not legal, or null.
  */
 @Composable
-fun SetupScreen(fen: String, flippedAtFirst: Boolean, settings: Settings, done: (List<Char?>, Char) -> String?, importGame: suspend (String) -> Unit, back: () -> Unit) {
+fun SetupScreen(fen: String, flippedAtFirst: Boolean, settings: Settings, done: (List<Char?>, Char, Boolean) -> String?, importGame: suspend (String) -> Unit, back: () -> Unit) {
     val look = rememberBoardLook(settings)
     var board by rememberSaveable { mutableStateOf(fen.substringBefore(' ')) } // the placement, to survive rotation
     val side = fen.split(' ').getOrNull(1)?.firstOrNull() ?: 'w'
@@ -126,7 +138,7 @@ fun SetupScreen(fen: String, flippedAtFirst: Boolean, settings: Settings, done: 
         BarItem(R.drawable.ic_options, "Options") { options = true }
         BarItem(R.drawable.ic_flip, "Flip") { flipped = !flipped }
         BarItem(R.drawable.ic_done, "OK") {
-            error = done(parsePlacement(board).toList(), toMove)
+            error = done(parsePlacement(board).toList(), toMove, flipped)
         }
     }
 
@@ -186,7 +198,40 @@ private fun SetupBoard(board: Array<Char?>, look: BoardLook, flipped: Boolean, t
     val measurer = rememberTextMeasurer()
     var dragged by remember { mutableStateOf<Char?>(null) }
     var dragFrom by remember { mutableStateOf<Int?>(null) } // the board square it was lifted from, null from the palette
-    var dragAt by remember { mutableStateOf<Offset?>(null) }
+    var over by remember { mutableStateOf<Int?>(null) } // the square it is held over
+    // The board's own way of moving pieces: held, one follows the finger and swings; let go, it springs into its square.
+    val motion = remember { Motion() }
+    val sideways = if (flipped) -1 else 1
+    var gone by remember { mutableStateOf(emptyList<Gone>()) }
+    val last = remember { arrayOf(board) }
+    val left = remember { arrayOfNulls<Int>(1) } // the square a piece was just taken from by hand: it is not gone, but elsewhere
+    val came = remember { FloatArray(64) { -SPAWN } } // when each piece was put on its square
+    val changed = remember(board.asList()) { // however it changed: by hand, or as a whole
+        val before = last[0]
+        last[0] = board
+        for (square in 0 until 64) if (before[square] != board[square]) {
+            val moved = motion.flights.any { it.to == square && motion.now - it.began < it.lasts }
+            if (board[square] != null && !moved) came[square] = motion.now
+            before[square]?.takeIf { square != left[0] }?.let { gone = gone + Gone(it, squareTopLeft(square, false, 1f), motion.now) }
+        }
+        left[0] = null
+        motion.lasting(SPAWN)
+        motion.now
+    }
+    // One clock for all of it, which nothing that happens meanwhile starts anew. It runs from the first touch, so that a piece
+    // answers the finger at once, until the last piece is at rest.
+    var stirred by remember { mutableIntStateOf(0) }
+    LaunchedEffect(changed) { stirred++ }
+    val turned by rememberUpdatedState(sideways)
+    LaunchedEffect(Unit) {
+        snapshotFlow { stirred }.collect {
+            motion.run { turned }
+            gone = emptyList()
+        }
+    }
+
+    // Turned around with a piece in hand, the gesture is over: the piece stays where it was.
+    LaunchedEffect(flipped, wide) { motion.endless = false; motion.held = null; dragged = null; dragFrom = null; over = null }
 
     /** No pawn can stand on the first or last rank. */
     fun fits(piece: Char, square: Int) = piece !in "Pp" || square / 8 in 1..6
@@ -207,30 +252,45 @@ private fun SetupBoard(board: Array<Char?>, look: BoardLook, flipped: Boolean, t
                         else -> null
                     }
                     var dragging = false
+                    motion.endless = lifted != null
+                    stirred++
+                    // Places as squareTopLeft gives them for a board that is not turned around, in squares.
+                    fun placeOf(at: Offset) = (at / side - Offset(0.5f, 0.5f)).let { if (flipped) Offset(7 - it.x, 7 - it.y) else it }
                     while (true) {
                         val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) break
                         if (lifted != null && !dragging &&
                             (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
                             dragging = true
+                            // It comes from where it stands to under the finger, rather than jump there.
+                            val corner = Offset((down.position.x / side).toInt() + 0.5f, (down.position.y / side).toInt() + 0.5f) * side
+                            motion.held = Held(placeOf(corner))
                             dragged = lifted
                             dragFrom = square
                         }
                         if (dragging) {
-                            dragAt = change.position
+                            motion.held?.finger = placeOf(change.position)
+                            over = squareAt(change.position, flipped, side)
                             change.consume()
                         }
                     }
-                    val end = dragAt
+                    motion.endless = false
+                    val held = motion.held
+                    val target = over
+                    motion.held = null
                     dragged = null
                     dragFrom = null
-                    dragAt = null
+                    over = null
                     when {
-                        dragging && end != null -> changeNow { edit ->
-                            val target = squareAt(end, flipped, side)
-                            if (target == null || fits(lifted!!, target)) { // else it stays where it was
-                                if (square != null) edit[square] = null // dropped off the board: taken off
-                                if (target != null) edit[target] = lifted
+                        dragging && held != null -> {
+                            val piece = lifted!!
+                            val to = if (target == null || fits(piece, target)) target else square // it cannot stand there: back where it was
+                            if (to != null) motion.fly(listOf(Flight(held.at, to, motion.now, lean = held.angle))) { true }
+                            else { motion.lasting(SPAWN); gone = gone + Gone(piece, held.at, motion.now, HELD_SCALE) } // off the board: taken off
+                            left[0] = square.takeIf { it != to }
+                            changeNow { edit ->
+                                if (square != null) edit[square] = null
+                                if (to != null) edit[to] = piece
                             }
                         }
                         item != null -> pickNow(item)
@@ -249,10 +309,31 @@ private fun SetupBoard(board: Array<Char?>, look: BoardLook, flipped: Boolean, t
 
         drawSquares(look.theme, side)
         if (look.coordinates) drawCoordinates(look.theme, flipped, side, measurer)
-        for (square in 0 until 64) {
+        fun place(at: Offset) = (if (flipped) Offset(7 - at.x, 7 - at.y) else at) * side
+        fun draw(piece: Char, at: Offset, size: Float, angle: Float = 0f, alpha: Float = 1f, pivot: Float = 0.5f) {
+            val corner = place(at)
+            withTransform({
+                val middle = corner + Offset(side / 2, side * pivot)
+                rotate(angle, middle)
+                scale(size, size, middle)
+            }) { drawPiece(look.pieces.getValue(piece), corner, side, alpha) }
+        }
+        val inHand = dragged
+        val overNow = over
+        if (inHand != null && overNow != null) // where it would go, or that it cannot
+            drawRect((if (fits(inHand, overNow)) look.theme.highlight else Danger).copy(alpha = 0.6f), squareTopLeft(overNow, flipped, side), squareSize)
+        val now = motion.now
+        for (one in gone) {
+            val t = ((now - one.began) / GONE).coerceIn(0f, 1f)
+            if (t < 1) draw(one.piece, one.at, one.size * (1 - 0.6f * easeInOut(t)), alpha = 1 - t)
+        }
+        val flights = motion.flights.filter { now - it.began < it.lasts }.associateBy { it.to }
+        for (square in (0 until 64).sortedBy { it in flights }) { // what still moves goes over the others
             val piece = board[square] ?: continue
             if (square == dragFrom) continue
-            drawPiece(piece, squareTopLeft(square, flipped, side))
+            val flight = flights[square]
+            if (flight != null) flight.pose(now - flight.began, sideways).let { draw(piece, it.at, it.scale, it.angle, pivot = it.pivot) }
+            else draw(piece, squareTopLeft(square, false, 1f), mix(0.5f, 1f, spring(now - came[square], 0.7f, 900f)), alpha = ((now - came[square]) / 80f).coerceIn(0f, 1f))
         }
         for (line in 0..1) for (place in 0..7) {
             val item = paletteItem(place, line) ?: continue
@@ -276,8 +357,15 @@ private fun SetupBoard(board: Array<Char?>, look: BoardLook, flipped: Boolean, t
                 }, Green, style = Stroke(side * 0.05f, cap = StrokeCap.Round))
             }
         }
-        val piece = dragged
-        val at = dragAt
-        if (piece != null && at != null) drawPiece(piece, Offset(at.x - side / 2, at.y - side / 2)) // under the finger
+        val held = motion.held
+        // Under the finger; off the board it is paler, as letting go there takes it off.
+        if (inHand != null && held != null) draw(inHand, held.at, mix(1f, HELD_SCALE, easeOut((held.clock / 120f).coerceIn(0f, 1f))), held.angle, if (over == null && dragFrom != null) 0.6f else 1f, 0f)
     }
 }
+
+/** A piece that was taken off, shrinking away from where it was. */
+private class Gone(val piece: Char, val at: Offset, val began: Float, val size: Float = 1f)
+
+// In milliseconds.
+private const val SPAWN = 450f // for a piece put down to settle
+private const val GONE = 180f

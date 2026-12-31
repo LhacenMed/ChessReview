@@ -12,8 +12,9 @@ import com.lhacenmed.chessreview.settings.STANDARD
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Where the library is kept: one linked player at a time, so nothing in it says which platform it is from. */
-internal class Database(context: Context) : SQLiteOpenHelper(context, "library.db", null, 7) {
+/** Where the library is kept: one linked player at a time, so nothing in it says which platform it is from.
+ *  name: its file; null for one in memory, gone once it is closed. */
+internal class Database(context: Context, name: String? = "library.db") : SQLiteOpenHelper(context, name, null, 7) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE games (url TEXT PRIMARY KEY, end_time INTEGER NOT NULL, time_class TEXT NOT NULL,
             time_control TEXT NOT NULL, rated INTEGER NOT NULL, white TEXT NOT NULL COLLATE NOCASE, white_rating INTEGER NOT NULL,
@@ -94,25 +95,14 @@ internal class Database(context: Context) : SQLiteOpenHelper(context, "library.d
         if (isNull(12)) null else getDouble(12) to getDouble(13), if (isNull(14)) null else getDouble(14) to getDouble(15),
     )
 
-    fun games(username: String, filter: GameFilter, limit: Int): List<Game> {
-        // Games of others opened from their profiles are kept here too: the list is the player's own.
-        val where = mutableListOf("g.url NOT LIKE '$IMPORTED%'", "(g.white = ? COLLATE NOCASE OR g.black = ? COLLATE NOCASE)")
-        val values = mutableListOf(username, username)
-        fun add(condition: String, vararg with: String) { where += condition; values += with }
-        filter.timeClass?.let { add("g.time_class = ?", it) }
-        when (filter.outcome) {
-            Outcome.DRAWN -> add("g.winner IS NULL")
-            Outcome.WON -> add("((g.winner = 'w' AND g.white = ?) OR (g.winner = 'b' AND g.black = ?))", username, username)
-            Outcome.LOST -> add("((g.winner = 'b' AND g.white = ?) OR (g.winner = 'w' AND g.black = ?))", username, username)
-            null -> {}
-        }
-        if (filter.reviewed) add("r.url IS NOT NULL")
-        if (filter.opponent.isNotBlank()) {
-            val like = "%" + filter.opponent.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-            add("(CASE WHEN g.white = ? THEN g.black ELSE g.white END) LIKE ? ESCAPE '\\'", username, like)
-        }
-        return readableDatabase.rawQuery("SELECT $columns FROM $source WHERE ${where.joinToString(" AND ")} " +
-            "ORDER BY g.end_time DESC LIMIT $limit", values.toTypedArray()).rows { game() }
+    fun games(username: String, filter: GameFilter, limit: Int): List<Game> = filter.where(username).let { (where, values) ->
+        readableDatabase.rawQuery("SELECT $columns FROM $source WHERE $where ORDER BY ${filter.order.sql} LIMIT $limit",
+            (values + List(filter.order.names) { username }).toTypedArray()).rows { game() }
+    }
+
+    fun tally(username: String, filter: GameFilter): Tally = filter.where(username).let { (where, values) ->
+        readableDatabase.rawQuery("SELECT COUNT(*), TOTAL(g.winner = CASE WHEN g.white = ? THEN 'w' ELSE 'b' END), TOTAL(g.winner IS NULL) FROM $source WHERE $where",
+            (listOf(username) + values).toTypedArray()).rows { Tally(getInt(0), getInt(1), getInt(2)) }.single()
     }
 
     fun standing(username: String): Standing {

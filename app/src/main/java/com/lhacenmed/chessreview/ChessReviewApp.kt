@@ -1,5 +1,7 @@
 package com.lhacenmed.chessreview
 
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.delay
 import android.app.Application
 import android.content.Context
 import android.os.Process
@@ -58,6 +60,17 @@ class ChessReviewApp : Application() {
         sounds = Sounds(this, store.settings)
         session.replied = sounds::move
         analyses = Analyses(filesDir.resolve("analyses"))
+        // What is read from the screen is kept by itself, with the moves tried on it.
+        val before = session.state.value // kept already, or deleted since
+        scope.launch {
+            session.state.collectLatest { board ->
+                if (board === before || board.capture == null || board.savedAs == null || board.tree == null) return@collectLatest
+                delay(KEEP_AFTER)
+                val tree = board.tree
+                val moves = tree.line().size - 1
+                analyses.save(SavedAnalysis(board.savedAs, if (moves == 0) "Position from the screen" else "Game from the screen, $moves ${if (moves == 1) "move" else "moves"}", null, tree, board.at))
+            }
+        }
         match = Match(stockfish, network, scope).also { it.moved = sounds::move }
         scope.launch(Dispatchers.IO) { store.settings.collect { unpackLooks(this@ChessReviewApp, it) } }
         if (!store.importsSaved) scope.launch {
@@ -76,5 +89,7 @@ class ChessReviewApp : Application() {
         updateMonitor.start()
     }
 }
+
+private const val KEEP_AFTER = 300L // milliseconds: the board may still be changing
 
 val Context.app get() = applicationContext as ChessReviewApp

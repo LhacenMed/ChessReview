@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -74,10 +73,10 @@ typealias Change = ((Settings) -> Settings) -> Unit
 
 /** The list of pages, with the linked account on top. profile: shows it, or the way to link one. */
 @Composable
-fun ColumnScope.SettingsHome(settings: Settings, library: Library, profile: () -> Unit, open: (SettingsPage) -> Unit) {
+fun SettingsHome(settings: Settings, library: Library, profile: () -> Unit, open: (SettingsPage) -> Unit) {
     val scope = rememberCoroutineScope()
     var unlinking by remember { mutableStateOf(false) }
-    Page {
+    Page("Settings") {
         EngineDownload(Modifier.padding(top = 12.dp))
         Section("Account") { Account(settings, library, profile) { unlinking = true } }
         Section("Settings") {
@@ -117,13 +116,17 @@ private fun Account(settings: Settings, library: Library, profile: () -> Unit, u
 /** game: the one under review, if it was opened from there. */
 @Composable
 fun SettingsScreen(page: SettingsPage, game: Game?, settings: Settings, change: Change, sounds: Sounds, followLook: (Boolean) -> Unit, back: () -> Unit,
-                   openChangelog: () -> Unit = {}, openCommits: () -> Unit = {}) = Screen(underBottom = page == SettingsPage.THEME) {
-    TopBar(page.title, back)
-    when (page) {
-        SettingsPage.THEME -> ThemeSettings(settings, change, sounds, followLook)
-        SettingsPage.REVIEW -> Page { ReviewSettings(game, settings, change) }
-        SettingsPage.ENGINE -> Page { EngineSettings(settings, change) }
-        SettingsPage.UPDATES -> Page { UpdatesSettings(openChangelog, openCommits) }
+                   openChangelog: () -> Unit = {}, openCommits: () -> Unit = {}) {
+    if (page == SettingsPage.THEME) return Screen(underBottom = true) {
+        TopBar(page.title, back)
+        ThemeSettings(settings, change, sounds, followLook)
+    }
+    Page(page.title, back) {
+        when (page) {
+            SettingsPage.REVIEW -> ReviewSettings(game, settings, change)
+            SettingsPage.ENGINE -> EngineSettings(settings, change)
+            else -> UpdatesSettings(openChangelog, openCommits)
+        }
     }
 }
 

@@ -79,6 +79,7 @@ fun isDark(mode: String) = if (mode == "system") isSystemInDarkTheme() else mode
 
 val Green = Color(0xFF81B64C)
 val Danger = Color(0xFFFA5A48)
+val Beaten = Color(0xFF8B8987) // the side that did not win, beside the winner's green
 val WhiteSide = Color(0xFFF1F1F1) // White's part of bars and graphs, and Black's
 val BlackSide = Color(0xFF4C4847)
 val Ink = Color(0xFF312D2A) // text on white

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lhacenmed.chessreview.R
 import com.lhacenmed.chessreview.app
+import com.lhacenmed.chessreview.ui.design.Barred
 import com.lhacenmed.chessreview.ui.design.Divider
 import com.lhacenmed.chessreview.ui.design.Green
 import com.lhacenmed.chessreview.ui.design.Screen
@@ -103,19 +106,19 @@ private class RemoteList<T>(
 
 /** A page of one of these lists: its title over the rows, which [rows] draws once they have loaded. */
 @Composable
-private fun <T> ListPage(title: String, back: () -> Unit, list: RemoteList<T>, rows: LazyListScope.(List<T>) -> Unit) = Screen {
-    TopBar(title, back)
+private fun <T> ListPage(title: String, back: () -> Unit, list: RemoteList<T>, rows: LazyListScope.(List<T>) -> Unit) = Screen(underTop = true) {
     val load by list.load.collectAsStateWithLifecycle()
-    LazyColumn(
-        Modifier.weight(1f).align(Alignment.CenterHorizontally).widthIn(max = 600.dp).fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+    val state = rememberLazyListState()
+    Barred({ state.canScrollBackward }, bar = { TopBar(title, back) }) { room -> LazyColumn(
+        Modifier.align(Alignment.TopCenter).fillMaxHeight().widthIn(max = 600.dp).fillMaxWidth(), state,
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = room.calculateTopPadding() + 12.dp, bottom = 12.dp),
     ) {
         when (val current = load) {
             is Load.Loaded -> rows(current.items)
             // Never a status row that draws nothing: the list would take itself to be scrolled past it.
             else -> item(key = "status") { LoadStatus(current, list::retry) }
         }
-    }
+    } }
 }
 
 @Composable

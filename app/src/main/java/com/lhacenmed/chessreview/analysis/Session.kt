@@ -51,6 +51,7 @@ data class BoardState(
     val title: String? = null, // what the game is called, if it is one
     val url: String? = null, // the chess platform game it is of
     val savedAs: Long? = null, // see Analyses
+    val continues: Boolean = false, // the capture goes on with the game read before it
     val practice: Char? = null, // the colour the user plays against the engine, if they do
 ) {
     val current: Explored? get() = tree?.get(at)
@@ -74,6 +75,7 @@ class Session(private val store: Store, private val analyst: Analyst, private va
     private var earlier: GameMemory? = store.saved?.earlier // the memory of the capture before the current one
     private var gameBefore: List<Explored> = store.saved?.let { it.game.take(it.before) }.orEmpty() // before the capture
     private var game: List<Explored> = store.saved?.game.orEmpty() // through the capture, or gameBefore if it is not legal
+    private var scan: Long? = store.saved?.scan // what the game read from the screen is kept as, see Analyses
     private val _state = MutableStateFlow(restored(store.saved))
     val state: StateFlow<BoardState> = _state
 
@@ -107,7 +109,7 @@ class Session(private val store: Store, private val analyst: Analyst, private va
     /** A new reading from the floating button: it replaces the board, its coordinates set the colour at the bottom. */
     fun captured(capture: Capture) {
         capture.labelsFlipped?.let { flipped -> store.changeSettings { it.copy(bottom = if (flipped) 'b' else 'w') } }
-        show(capture) {
+        show(capture, scanned = true) {
             earlier = _state.value.resolved?.position?.memory ?: earlier
             gameBefore = game // the last capture, and what led to it, is now the game this one may continue
         }
@@ -131,13 +133,15 @@ class Session(private val store: Store, private val analyst: Analyst, private va
         return placement(Array(64) { symbols[screenIndexOf(it, flipped)] }) + " ${board.resolved?.side ?: 'w'}"
     }
 
-    /** A position set up by hand, `board` by square (a1 = 0), replacing the board; or why it is not legal. */
-    fun setUp(board: List<Char?>, side: Char): String? {
-        val flipped = store.settings.value.bottom == 'b'
+    /** A position set up by hand, `board` by square (a1 = 0), replacing the board, seen from the side it was set up from; or why
+     *  it is not legal. */
+    fun setUp(board: List<Char?>, side: Char, flipped: Boolean = store.settings.value.bottom == 'b'): String? {
+        val bottom = if (flipped) 'b' else 'w'
         val symbols = MutableList<Char?>(64) { null }
         board.forEachIndexed { square, piece -> symbols[screenIndexOf(square, flipped)] = piece }
         val capture = Capture(symbols, List(64) { false }, labelsFlipped = null, side = side, custom = true)
-        resolve(capture, store.settings.value.bottom, null).error?.let { return it }
+        resolve(capture, bottom, null).error?.let { return it }
+        store.changeSettings { it.copy(bottom = bottom) }
         show(capture) { earlier = null; gameBefore = emptyList() } // a game of its own
         return null
     }
@@ -188,15 +192,17 @@ class Session(private val store: Store, private val analyst: Analyst, private va
 
     /** Puts `capture` on the board, after `prepare`; in order, off the main thread, as finding the moves since the
      *  last capture can take a moment. */
-    private fun show(capture: Capture, prepare: () -> Unit = {}) {
+    private fun show(capture: Capture, scanned: Boolean = false, prepare: () -> Unit = {}) {
         scope.launch(linking) {
             prepare()
             // Should the game before not lead to it after all, it starts a game of its own rather than fail.
             val board = runCatching { linked(capture) }.getOrElse { gameBefore = emptyList(); linked(capture) }
+            // Another game than the one before is kept beside it; what goes on with it, or sets it right, in its place.
+            scan = if (capture.custom) null else scan?.takeUnless { scanned && !board.continues } ?: System.currentTimeMillis()
             game = board.tree?.nodes?.map { it.position } ?: gameBefore
             // Not legal: the game before is kept whole, for the next capture to continue.
-            store.save(Saved(capture, earlier, game, if (board.tree == null) game.size else board.kept))
-            _state.value = board
+            store.save(Saved(capture, earlier, game, if (board.tree == null) game.size else board.kept, scan))
+            _state.value = board.copy(savedAs = scan)
             analyse()
         }
     }
@@ -208,7 +214,7 @@ class Session(private val store: Store, private val analyst: Analyst, private va
         if (resolved.position == null) return BoardState(capture, resolved, null, 0)
         if (saved.game.isEmpty()) return linked(capture) // saved before games were kept: nothing to look for
         return BoardState(capture, resolved, Tree.of(saved.game), saved.game.lastIndex, sideAssumed = resolved.sideAssumed,
-            kept = saved.before)
+            kept = saved.before, savedAs = saved.scan)
     }
 
     /** `capture` as a position, and the game it continues, if it continues gameBefore. */
@@ -240,7 +246,7 @@ class Session(private val store: Store, private val analyst: Analyst, private va
         val sideAssumed = resolved.sideAssumed && (link == Link.NewGame || (link is Link.Gap && link.fen == null))
         // The same position again is the last capture itself: what came before that one is the game before it.
         val kept = if (link == Link.NewGame) 0 else minOf(gameBefore.size, line.lastIndex)
-        return BoardState(capture, resolved, Tree.of(line), line.lastIndex, sideAssumed = sideAssumed, kept = kept)
+        return BoardState(capture, resolved, Tree.of(line), line.lastIndex, sideAssumed = sideAssumed, kept = kept, continues = link != Link.NewGame)
     }
 
     private fun List<Explored>.playing(moves: List<String>) = moves.fold(this) { line, uci -> line + play(line.last(), uci) }
@@ -299,8 +305,8 @@ class Session(private val store: Store, private val analyst: Analyst, private va
         analyse()
     }
 
-    /** The board was saved under this number: saving it again replaces that. */
-    fun savedAs(id: Long) = _state.update { it.copy(savedAs = id) }
+    /** The board was saved under this number: saving it again replaces that. Null: that was deleted. */
+    fun savedAs(id: Long?) = _state.update { it.copy(savedAs = id) }
 
     /** Back to the start position, with nothing played. */
     fun reset() = open(Tree.of(listOf(explore(START_FEN))), 0)

@@ -342,13 +342,15 @@ internal class Motion {
     }
 
     /** Runs the clock, as fast as the phone's setting for animations has it. */
-    suspend fun run(sideways: Int) {
+    suspend fun run(sideways: Int) = run { sideways }
+
+    suspend fun run(sideways: () -> Int) {
         val slower = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
         var last = withFrameMillis { it }
         while (endless || held != null || now < end) withFrameMillis {
             val passed = (it - last).toFloat()
             last = it
-            held?.advance(passed, sideways)
+            held?.advance(passed, sideways())
             now = if (slower > 0) now + passed / slower else if (endless || held != null) maxOf(end, now + passed) else end
         }
     }

@@ -1,10 +1,10 @@
 package com.lhacenmed.chessreview.ui.play
 
-import androidx.activity.compose.BackHandler
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,13 +47,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -116,6 +116,7 @@ import com.lhacenmed.chessreview.ui.design.palette
 import com.lhacenmed.chessreview.ui.design.panel
 import com.lhacenmed.chessreview.ui.game.GameStrip
 import com.lhacenmed.chessreview.ui.game.PlayerBar
+import com.lhacenmed.chessreview.ui.game.Result
 import com.lhacenmed.chessreview.ui.game.endings
 import com.lhacenmed.chessreview.ui.game.share
 import com.lhacenmed.chessreview.ui.home.TimeIcon
@@ -125,16 +126,13 @@ import kotlinx.coroutines.delay
 
 /** The ways to start a game, and the game against the engine still going on. */
 @Composable
-fun PlayHome(match: MatchState?, resume: () -> Unit, bots: () -> Unit, friend: () -> Unit) = Screen {
-    TopBar("Play")
-    Page {
-        if (match != null && !match.over && match.setup.bot != null) Section("On the board") {
-            Entry(R.drawable.ic_play, "Continue Game", "${match.setup.white} vs ${match.setup.black}", first = true, Green, resume)
-        }
-        Section("New Game") {
-            Entry(R.drawable.ic_engine, "Play Bots", "Stockfish, from ${LEVELS.first()} to ${LEVELS.last()}", first = true, palette.icon, bots)
-            Entry(R.drawable.ic_friend, "Play in Person", "Play with a friend offline", tint = palette.icon, onClick = friend)
-        }
+fun PlayHome(match: MatchState?, resume: () -> Unit, bots: () -> Unit, friend: () -> Unit) = Page("Play") {
+    if (match != null && !match.over && match.setup.bot != null) Section("On the board") {
+        Entry(R.drawable.ic_play, "Continue Game", "${match.setup.white} vs ${match.setup.black}", first = true, Green, resume)
+    }
+    Section("New Game") {
+        Entry(R.drawable.ic_engine, "Play Bots", "Stockfish, from ${LEVELS.first()} to ${LEVELS.last()}", first = true, palette.icon, bots)
+        Entry(R.drawable.ic_friend, "Play in Person", "Play with a friend offline", tint = palette.icon, onClick = friend)
     }
 }
 
@@ -272,13 +270,16 @@ private fun ColumnScope.HelpToggles(settings: Settings, change: Change) {
 
 /** A game on this phone between two people, as chess.com's Play in Person sets it up. */
 @Composable
-fun FriendSetup(settings: Settings, change: Change, you: String, start: (Setup) -> Unit, back: () -> Unit) = Screen {
+fun FriendSetup(settings: Settings, change: Change, you: String, start: (Setup) -> Unit, back: () -> Unit) {
     val white = rememberTextFieldState(you)
     val black = rememberTextFieldState("Opponent")
     var timing by rememberSaveable { mutableStateOf(false) }
     val time = TimeControl.of(settings.friendTime)
-    TopBar("Play in Person", back)
-    Page {
+    Page("Play in Person", back, foot = {
+        PrimaryButton("Play", Modifier.fillMaxWidth().padding(12.dp)) {
+            start(Setup(white.text.toString().trim().ifEmpty { "White" }, black.text.toString().trim().ifEmpty { "Black" }, rotates = settings.rotates, time = time))
+        }
+    }) {
         Text("Play with a friend offline", style = Type.body, color = palette.textSecondary, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp))
         Box {
@@ -299,9 +300,6 @@ fun FriendSetup(settings: Settings, change: Change, you: String, start: (Setup) 
             TimeButton("No Timer", time == null, Modifier.fillMaxWidth()) { change { it.copy(friendTime = "") } }
         }
         Toggle("Board Rotates", settings.rotates) { on -> change { it.copy(rotates = on) } }
-    }
-    PrimaryButton("Play", Modifier.fillMaxWidth().padding(12.dp)) {
-        start(Setup(white.text.toString().trim().ifEmpty { "White" }, black.text.toString().trim().ifEmpty { "Black" }, rotates = settings.rotates, time = time))
     }
 }
 
@@ -347,7 +345,7 @@ fun PlayScreen(state: MatchState?, match: Match, settings: Settings, change: Cha
     var menu by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<String?>(null) } // what is to be confirmed: "resign" or "leave"
     var options by remember { mutableStateOf(false) }
-    var hinted by remember(state.line.size) { mutableStateOf(false) }
+    var hints by remember(state.line.size) { mutableIntStateOf(0) } // 1: the piece to move, 2: where to as well
     var result by rememberSaveable(state.line.size, state.lost) { mutableStateOf(state.over) }
     LaunchedEffect(state.lost) { if (state.lost != null) sounds.play(Sound.END) }
     val now by produceState(match.clock(), state.since) { while (state.since != null) { value = match.clock(); delay(100) } }
@@ -371,11 +369,11 @@ fun PlayScreen(state: MatchState?, match: Match, settings: Settings, change: Cha
         val engine = setup.bot == (if (white) 'w' else 'b')
         val left = state.left(white, now)
         PlayerBar(null, if (white) setup.white else setup.black, if (engine) LEVELS[setup.level - 1] else 0, left?.let(::clockText), white,
-            dim = left != null && (state.over || state.toMove != (if (white) 'w' else 'b'))) {}
+            dim = left != null && (if (state.over) position.whiteToMove else state.toMove == 'w') != white, result = if (state.over) Result.of(state.winner, white) else null) {}
     }
     // What the engine shows, where the player asked for it: only on the latest position, while it is theirs to play.
     val arrows = buildList {
-        if (yours && settings.playSuggestions) help?.eval?.best?.let { add(Arrow(fromSquare(it), toSquare(it), ArrowKind.BEST)) }
+        if (yours && (settings.playSuggestions || hints > 1)) help?.eval?.best?.let { add(Arrow(fromSquare(it), toSquare(it), ArrowKind.BEST)) }
         if (yours && settings.playThreats) help?.threat?.let { add(Arrow(fromSquare(it), toSquare(it), ArrowKind.THREAT)) }
     }
     val feedback = if (!bot || !settings.playFeedback || state.at == 0 || setup.bot == (if (state.line[state.at - 1].whiteToMove) 'w' else 'b')) null
@@ -393,7 +391,7 @@ fun PlayScreen(state: MatchState?, match: Match, settings: Settings, change: Cha
         note = { PlayerRow(white = flipped) },
         board = {
             val squares = (if (settings.highlightLastMove) moveTint(position.move, null, look.theme) else emptyMap()) +
-                (if (hinted && yours) help?.eval?.best?.let { mapOf(fromSquare(it) to ReplySquare) }.orEmpty() else emptyMap())
+                (if (hints > 0 && yours) help?.eval?.best?.let { mapOf(fromSquare(it) to ReplySquare) }.orEmpty() else emptyMap())
             ChessBoard(position.fen, flipped, look, marks = Marks(squares, arrows, feedback,
                 endings = if (state.over && state.at == state.line.lastIndex) ends(state) else emptyMap()),
                 check = position.check, legalMoves = if (yours) position.legalMoves else emptyList(), turned = upsideDown, onMove = match::play)
@@ -415,7 +413,7 @@ fun PlayScreen(state: MatchState?, match: Match, settings: Settings, change: Cha
                     BarItem(R.drawable.ic_flag, if (aborts) "Abort" else "Resign", enabled = !state.over) {
                         if (aborts) { match.end(); back() } else confirm = "resign"
                     }
-                    if (settings.playHints) BarItem(R.drawable.ic_hint, "Hint", enabled = yours && help != null) { hinted = true }
+                    if (settings.playHints) BarItem(R.drawable.ic_hint, "Hint", enabled = yours && help != null && hints < 2) { hints++ }
                     if (settings.playTakebacks) BarItem(R.drawable.ic_undo, "Undo", enabled = state.line.size > 1) { match.undo() }
                 }
             } else ControlBar(Modifier.padding(horizontal = 8.dp)) {

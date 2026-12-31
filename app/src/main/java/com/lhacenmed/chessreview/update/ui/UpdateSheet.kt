@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.lhacenmed.chessreview.R
 import com.lhacenmed.chessreview.ui.design.PrimaryButton
+import com.lhacenmed.chessreview.ui.design.Sheet
 import com.lhacenmed.chessreview.ui.design.Type
 import com.lhacenmed.chessreview.ui.design.palette
 import com.lhacenmed.chessreview.update.UpdateRegistry
@@ -43,8 +44,8 @@ fun NewUpdateSheet(
     val context = LocalContext.current
     var selectedApk by remember(release) { mutableStateOf(release.initialApk(context)) }
 
-    UpdateBottomSheet(
-        onDismissRequest = onDismissRequest,
+    Sheet(
+        close = onDismissRequest,
         header = {
             Column(modifier = Modifier.padding(horizontal = 24.dp)) {
                 Text(
