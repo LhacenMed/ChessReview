@@ -6,6 +6,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-31
+
+### Added
+
+- Scanning reads many more boards: other designs and piece sets, stretched or partly cut off, and with arrows and highlights over the pieces.
+- Search games by typing it as you would say it ("won against magnus last month"), or by tapping filters: result, how it ended, time, colour, dates, rating and order. It works on your own games and on any player's page.
+- Boards scanned from the screen are saved by themselves, with the moves you try, under Load Previous.
+- A Won, Lost or Draw tag beside each player's clock at the end of a game, and a green frame around the winner in a review.
+- A second tap on Hint shows the arrow of the move, after the first marks its piece.
+
+### Changed
+
+- Move verdicts now match Chess.com's much more closely: the same moves are Brilliant and Book, and mistakes are weighed by the player's rating.
+- Scanning a board from the screen is several times faster.
+- Best goes on after the best move: the engine finds the next one and shows it, for as far as you like.
+- Page transitions and the back gesture are smoother, and pages stay as you left them.
+- Pieces in the board editor lift, follow the finger and settle as on the board.
+- In a game list only the picture opens the profile, and the accuracy opens the review.
+- Games are listed by month, and every page scrolls under the same top bar.
+
+### Fixed
+
+- The lit clock follows the side to move instead of staying dim for the player who lost.
+- A board flipped in the editor stays flipped on the analysis board.
+- Taps on the top bar no longer reach what is under it.
+- No blank strip above the keyboard on Home's tabs.
+
 ## [1.6.0] - 2026-12-24
 
 ### Added
