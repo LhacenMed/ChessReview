@@ -13,9 +13,9 @@ class MoveClassTest {
 
     private fun seen(vararg lines: Pair<Int, String>) = lines.map { (cp, move) -> PvLine(Eval(cp), listOf(move)) }.let { PositionEval(it[0].eval, it, 15) }
 
-    private fun played(moves: String, before: PositionEval, after: PositionEval, earlier: PositionEval? = null, start: String = START_FEN, book: Boolean = false): Played {
+    private fun played(moves: String, before: PositionEval, after: PositionEval, earlier: PositionEval? = null, start: String = START_FEN, book: Boolean = false, rating: Int = 0): Played {
         val line = moves.split(' ').fold(listOf(explore(start))) { all, uci -> all + play(all.last(), uci) }
-        return Played(line[line.lastIndex - 1], line.last(), before, after, earlier, book)
+        return Played(line[line.lastIndex - 1], line.last(), before, after, earlier, book, rating = rating)
     }
 
     @Test fun `giving away a pawn is a mistake and the answer to it great`() {
@@ -51,6 +51,63 @@ class MoveClassTest {
         assertEquals(MoveClass.BRILLIANT, classify(brilliant))
         val blunder = played("c4f7", seen(250 to "f3e5", 30 to "d2d3"), seen(-250 to "e8f7"), start = start)
         assertEquals(MoveClass.BLUNDER, classify(blunder))
+    }
+
+    @Test fun `a sacrifice can recover a different piece by opening a line or deflecting a defender`() {
+        val cases = listOf(
+            played("d4f3", seen(-115 to "d4f3", 49 to "d4e6"), seen(-108 to "g2f3"),
+                start = "r1bqk1nr/pp1pppbp/6p1/1Np5/3nP3/1P6/PBPPNPPP/R2QKB1R b KQkq - 3 6"),
+            played("h6f5", seen(-94 to "h6f5", -92 to "e8g8"), seen(-102 to "e4f5"),
+                start = "r1b1k2r/1p1pppbp/p5pn/8/1PPNP2q/P1N2P2/5PBP/1R1QK2R b Kkq - 2 15"),
+            played("a7f2", seen(-14 to "a7f2", 37 to "a8c8"), seen(0 to "b2f2"),
+                start = "r4kr1/bp3p1p/p2p1Np1/5b2/1PP2P1q/P7/1Q3PBP/3RK2R b K - 2 23"),
+        )
+        for (move in cases) assertEquals(move.next.san, MoveClass.BRILLIANT, classify(move))
+    }
+
+    @Test fun `the sole defense can be great in a worse position`() {
+        val escape = played("b5c3", seen(-59 to "b5c3", -564 to "b5a3"), seen(-59 to "d8a5"),
+            start = "r1bqk2r/1p1pppbp/p5pn/1Np5/2PPP3/1P3P2/P3NP1P/1R1QKB1R w Kkq - 0 11")
+        assertEquals(MoveClass.GREAT, classify(escape))
+    }
+
+    // Helium825 vs breh5487, 190131505870. Start just before White's 24th move.
+    private val attack = "r5k1/2r1pp1p/4nnpQ/ppq5/3p4/1P1B1RNP/P1P2PP1/4R1K1 w - - 6 24"
+    private val throughRxe6 = "g3f5 g6f5 f3g3 g8h8 e1e6"
+    private val throughRxf5 = "$throughRxe6 a8g8 e6f6 e7e6 f6f5"
+
+    private fun mating(distance: Int, move: String, other: Eval, alternative: String): PositionEval {
+        val mate = Eval.mate(distance, byWhite = true)
+        return PositionEval(mate, listOf(PvLine(mate, listOf(move)), PvLine(other, listOf(alternative))), 17)
+    }
+
+    @Test fun `the five sacrifices in the attack stand out from the intervening rook check`() {
+        val queenOffer = mating(2, "h6h7", Eval.mate(5, true), "h6f6")
+        val moves = listOf(
+            played("g3f5", seen(367 to "g3f5", 47 to "e1e6"), seen(380 to "f6e8"), start = attack, rating = 1728),
+            played("g3f5 g6f5 f3g3", seen(925 to "f3g3", 541 to "f3f5"), seen(881 to "g8h8"), start = attack, rating = 1728),
+            played(throughRxe6, seen(858 to "e1e6", 4 to "b3b4"), seen(854 to "f6g4"), start = attack, rating = 1728),
+            played("$throughRxe6 a8g8 e6f6", seen(1285 to "e6f6", 684 to "b3b4"), seen(1240 to "g8g3"), start = attack, rating = 1728),
+            played(throughRxf5, mating(6, "f6f5", Eval(712), "g3g8"), mating(5, "c5f5", Eval.mate(2, true), "c5f8"), start = attack, rating = 1728),
+            played("$throughRxf5 c5f8 h6h7", queenOffer, positionEvalAfterQueenOffer(), start = attack, rating = 1728),
+        )
+        assertEquals(listOf("Nf5", "Rxe6", "Rxf6", "Rxf5", "Qxh7+"),
+            moves.filter { classify(it) == MoveClass.BRILLIANT }.map { it.next.san })
+        assertEquals(MoveClass.BEST, classify(moves[1]))
+        assertTrue(advise(moves[3], MoveClass.BRILLIANT, null).text.contains("sacrifices a rook"))
+    }
+
+    private fun positionEvalAfterQueenOffer(): PositionEval {
+        val mate = Eval.mate(1, true)
+        return PositionEval(mate, listOf(PvLine(mate, listOf("h8h7"))), 17)
+    }
+
+    @Test fun `an equally fast mate or an ordinary won position does not earn a brilliant`() {
+        val before = mating(2, "h6h7", Eval.mate(2, true), "h6f6")
+        val equal = played("$throughRxf5 c5f8 h6h7", before, positionEvalAfterQueenOffer(), start = attack)
+        assertEquals(MoveClass.BEST, classify(equal))
+        val won = played(throughRxf5, seen(1000 to "f6f5", 850 to "g3g8"), seen(990 to "c5f5"), start = attack)
+        assertEquals(MoveClass.BEST, classify(won))
     }
 
     @Test fun `the engine's own choice is never worse than best`() {

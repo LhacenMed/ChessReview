@@ -1,0 +1,413 @@
+LINE
+start -	28,;17|28,;e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 d2d3 b7b5|19,;g1f3 d7d5 d2d4 g8f6 c2c4 e7e6 g2g3 f8b4 c1d2 a7a5
+e2e4 Book	25,;17|25,;e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 d2d3 b7b5 a4b3|35,;c7c5 g1f3
+c7c5 Book	37,;17|37,;g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1g5 e7e6|26,;b1c3 b8c6
+b1c3 Book	20,;17|20,;b8c6 g1f3|32,;d7d6 g1e2 a7a6 d2d4 c5d4 e2d4 g8f6 c1g5 e7e6 f2f4
+b8c6 Book	20,;19|20,;g1e2 g7g6|17,;g1f3 g7g6 d2d4 c5d4 f3d4 f8g7 c1e3 g8f6 d4c6 b7c6
+g1e2 Book	20,;15|20,;g7g6 d2d4|28,;g8f6 d2d4 c5d4 e2d4 e7e5 d4b5 d7d6 c1g5 a7a6 b5a3
+c6d4 Best	26,;15|26,;e2d4 c5d4|23,;d2d3 e7e5 e2d4 e5d4 c3d5 g8e7 c1g5 h7h6 d1h5 h6g5
+b2b3 Excellent	11,;16|11,;g7g6 e2d4 c5d4 c3e2 f8g7 c1b2 e7e5 c2c3 g8f6 c3d4|28,;d7d6 c1b2
+g7g6 Best	12,;16|12,;c1b2 f8g7 e2d4 g7d4 d1f3 d7d6 e1c1 a7a6 f1e2 h7h5|10,;e2d4 c5d4
+c1b2 Best	17,;17|17,;f8g7 e2d4|42,;e7e5 e2d4 e5d4 c3d5 f8g7 d1f3 g8f6 f1c4 e8g8 d5f6
+f8g7 Best	29,;14|29,;e2d4 g7d4 d1f3 d7d6 e1c1 a7a6 d1e1 c8d7 e4e5 d6e5|-23,;h2h4 g8f6
+c3b5 Tricky	-115,;16|-115,;d4f3 g2f3 g7b2 a1b1 b2g7 c2c4 d7d6 f1g2 g8f6 d2d4|58,;d4e6 b2g7 e6g7 d2d4 g8f6 b5c3 d8a5 d1d2 c5d4 e2d4
+d4f3 Brilliant	-116,;17|-116,;g2f3 g7b2 a1b1 b2g7 c2c4 d7d6 b5c3 g8f6 d2d4 d8a5
+g2f3 Forced	-115,;17|-115,;g7b2 a1b1 b2g7 c2c4 d7d6 b5c3 e7e6 f1g2 g8e7 f3f4|610,;g8f6 c2c4
+g7b2 Best	-108,;14|-108,;a1b1 b2g7 f1g2 g8f6 b3b4 a7a6 b5c3 c5b4 b1b4 e8g8|-192,;e2c3 b2a1
+a1b1 Best	-107,;16|-107,;b2g7 f1g2 d7d5 e4d5 g8h6 e2g3 e8g8 b5c3 e7e6 d5e6|-60,;b2f6 c2c4 d7d6 d2d4 a7a6 b5c3 c5d4 e2d4 d8a5 d1d2
+b2g7 Best	-112,;16|-112,;c2c4 d7d6|-114,;f1g2 d7d5 e4d5 g8h6 f3f4 e8g8 b5c3 h6f5 h2h4 e7e6
+c2c4 Best	-118,;15|-118,;d7d6 d2d4 a7a6 b5c3 c5d4 e2d4 g8f6 f1g2 f6h5 d1d2|-76,;a7a6 b5c3 e7e6 f1g2 g8e7 f3f4 e8g8 h2h4 h7h5 b3b4
+g8h6 Good	-64,;17|-64,;d2d4 c5d4|-83,;h2h4 f7f5 f3f4 f5e4 h4h5 d7d5 c4d5 c8g4 d1c2 g4f3
+d2d4 Best	-58,;17|-58,;a7a6 b5c3 c5d4 e2d4 e8g8 d1d2 e7e6 f1g2 b7b5 e1g1|-58,;c5d4
+a7a6 Best	-56,;17|-56,;b5c3 c5d4 e2d4 e8g8 d1d2 e7e6 f3f4 b7b5 f1g2 d8h4|-579,;d4c5 a6b5 c4b5 a8a2 b3b4 d7d6 d1d5 a2a7 f1g2 c8e6
+b5c3 Great	-73,;15|-73,;c5d4 e2d4 e8g8 d1d2 e7e6 f1g2 f7f5 f3f4 f5e4 c3e4|-24,;d8a5 d1d2
+d8a5 Good	-16,;16|-16,;d1d2 c5d4 e2d4 e8g8 b1d1 b7b5 c4b5 a6b5 f1b5 f7f5|-30,;b3b4 c5b4 d1a4 a5a4 c3a4 b7b5 c4b5 a6b5 a4b6 a8b8
+a2a3 Inaccuracy	-103,;16|-103,;c5d4 b3b4 a5h5 e2d4 h5h4 f1g2 e8g8 d1d3 b7b5 c4c5|0,;d7d6 b3b4 c5b4 a3b4 a5d8 f1g2 e8g8 e1g1 c8e6 d1d3
+c5d4 Best	-105,;17|-105,;b3b4 a5h5|-822,;d1d3 d4c3 b3b4 a5d8 e2c3 d7d6 d3e3 c8e6 c3d5 e8g8
+b3b4 Great	-98,;16|-98,;a5h5 e2d4 h5h4 f1g2 e8g8 d4e2 a6a5 b4b5 d7d6 e1g1|-91,;a5e5 f3f4 e5b8 c3d5 b7b6 c4c5 c8b7 f1g2 b7d5 e4d5
+a5h5 Best	-97,;15|-97,;e2d4 h5h4|-142,;e2f4 h5e5 c3d5 b7b5 c4c5 c8b7 f4d3 e5b8 f1g2 e7e6
+e2d4 Best	-107,;15|-107,;h5h4 f1g2 e8g8 d4e2 d7d6 e1g1 c8e6 c3d5 a8c8 d1d3|-27,;e8g8 h2h4
+h5h4 Best	-107,;16|-107,;d4e2 e8g8|-108,;f1g2 e8g8 d4e2 d7d6 e1g1 c8e6 c3d5 a8c8 d1d3 g7e5
+f1g2 Best	-116,;14|-116,;e8g8 d4e2|-106,;h6f5 e4f5 g7d4 d1d2 d7d6 c3d5 c8f5 b1d1 e7e5 d5c7
+h6f5 Brilliant	-93,;17|-93,;e4f5 g7d4 d1d2 d7d6 c3d5 e8g8 b1d1 d4a7 f5g6 h7g6|-169,;c3d5 f5d4 d5c7 e8f8 c7a8 d4e6 d1d2 e6f4 g2f1 g7e5
+c3d5 Inaccuracy	-180,;16|-180,;f5d4 d5c7 e8f8 c7a8 d4e6 d1d2 e6f4 g2f1 g7e5 a8b6|-146,;g7d4 d1d2 e8g8 e4f5 e7e6 f3f4 e6d5 d2d4 d5c4 d4d6
+g7d4 Good	-160,;15|-160,;d1d2 e8g8 e4f5 e7e6 f3f4 e6d5 d2d4 d5c4 d4d6 a6a5|-316,;e1g1 e7e6
+d1d2 Great	-129,;17|-129,;e8g8 e4f5|-114,;e7e5 e4f5 e8g8 f5f6 d7d6 e1g1 c8e6 f3f4 b7b5 d5e7
+e8f8 Inaccuracy	-40,;15|-40,;e4f5 d7d6 f3f4 d4g7 c4c5 c8f5 c5d6 f5b1 d6e7 f8g8|-50,;f3f4 d7d6 e4f5 d4f6 b1b3 c8f5 d5f6 e7f6 g2b7 a8e8
+f3f4 Best	-76,;14|-76,;d7d6 e4f5 d4f6 b1b3 c8f5 e1g1 a8c8|-54,;d4f6
+d7d6 Excellent	-44,;15|-44,;e4f5 d4g7 c4c5 c8f5 c5d6 e7d6 b1b3 g7f6 e1g1 f8g7|-93,;b1b3 e7e5 b3h3 h4d8 f4e5 d4e5 e4f5 c8f5 h3g3 a8c8
+e4f5 Best	-99,;14|-99,;d4g7 f5f6 g7f6 e1g1 a8b8 c4c5 f8g7 c5d6 e7d6 b1c1|-45,;d4a7
+d4a7 Excellent	-41,;15|-41,;f5f6 e7f6 e1g1 f8g7 d5c7 c8f5 c7a8 f5b1 f1b1 h8a8|-52,;d2b2
+d2b2 Best	-53,;16|-53,;h8g8 f5f6|85,;f8g8 f5f6 e7e6 d5e7 g8f8 e1g1 h4f4 f1d1 c8d7 d1d3
+h8g8 Best	-53,;17|-53,;f5f6 e7f6|-243,;b4b5 a6b5 c4b5 a7c5 f5f6 e7f6 d5f6 c5f2 b2f2 h4f6
+f5f6 Great	-50,;17|-50,;e7f6 d5f6|23,;e7e6 d5e7 e6e5 c4c5 h4f6 e7g8 f8g8 f4e5 f6e7 e1g1
+e7f6 Best	-61,;15|-61,;d5f6 a7f2|-66,;e1g1 f8g7 b2c3 c8f5 b1e1 g8e8 c3g3 h4g3 h2g3 a8b8
+d5f6 Excellent	-54,;17|-54,;a7f2 b2f2|-30,;c8f5 b1d1 a7f2 b2f2 h4f6 e1g1 a8c8 f2d4 f6d4 d1d4
+c8f5 Good	-18,;15|-18,;b1d1 a7f2 b2f2 h4f6 e1g1 a8c8 f2d4 f6d4 d1d4 b7b5|-46,;e1g1
+b1d1 Best	-20,;15|-20,;a7f2 b2f2 h4f6 e1g1 a8c8 f2d4 f6d4 d1d4 b7b5 f1c1|130,;a8c8 e1g1
+a7f2 Brilliant	-7,;17|-7,;b2f2 h4f6|-243,;e1e2 f2a7 c4c5 d6c5 b2e5 c5b4 h1f1 b4a3 f1f3 f8g7
+b2f2 Best	-16,;18|-16,;h4f6 e1g1 a8c8 f2d4 f6d4 d1d4 b7b5 f1c1 f5e6 d4d6|716,;h4f2 e1f2 a6a5 b4b5 a8c8 d1d4 g8g7 g2b7 c8b8 b7g2
+h4f6 Best	-23,;16|-23,;e1g1 a8c8 f2d4 f6d4 d1d4 b7b5 c4b5 a6b5 d4d6 f8g7|-222,;f2d4 a8e8
+e1g1 Great	-26,;16|-26,;a8c8 f2d4 f6d4 d1d4 b7b5 c4b5 a6b5 d4d6 f8g7 g2c6|2,;a8e8 g2b7
+a6a5 Excellent	19,;15|19,;g2b7 a8b8|12,;b4b5 a8c8 f2d4 f6d4 d1d4 b7b6 d4d6 c8c4 d6b6 f8g7
+f2b6 Excellent	0,;16|0,;a5b4 d1d6 f6c3 a3b4 a8a4 f1f3 c3b2 f3f2 a4a1 f2f1|19,;a8c8 c4c5 f8g7 b6d6 f6b2 d6d4 b2d4 d1d4 c8c7 f1c1
+a8c8 Excellent	21,;16|21,;c4c5 f8g7 b6d6 f6b2 d6d4 b2d4 d1d4 c8c7 f1c1 f5d7|12,;g2b7 c8c4 b4a5 f8g7 a5a6 f5h3 f1f2 h3g4 d1e1 c4a4
+b6b7 Good	-28,;14|-28,;f8g7 b4a5 f5g4 g2f3 g4h3 f3g2 c8b8 b7d5 h3g2 d5g2|-16,;c8c4
+c8c4 Excellent	-13,;16|-13,;b7a6 c4c3 d1d6 f6e7 a6b6 a5b4 a3b4 f8g7 b6d4 g7h6|-29,;b7d5 c4c3
+g2d5 Excellent	-44,;14|-44,;f5c8 b7b8|-38,;c4c2 d5b3 f5c8 b7b6 c2b2 d1d6 f6h4 b6d8 h4d8 d6d8
+c4c8 Good	5,;15|5,;b4a5 f8g7|-55,;b7b6 a5b4 a3b4 f8g7 b6d4 c8c2 d4f6 g7f6 b4b5 c2b2
+b4a5 Best	6,;14|6,;f5g4 a5a6 f8g7 d1d2 g4e6 f4f5 e6d5 b7d5 c8c5 d5d6|6,;f8g7 a5a6 f5g4 d1d2 g4e6 f4f5 e6d5 b7d5 c8c5 d5d6
+c8c5 Excellent	20,;16|20,;a5a6 f8g7 a6a7 f5g4 d5f3 g4f3 f1f3 c5a5 f4f5 g6g5|5,;b7b4 f5c8
+a5a6 Best	21,;15|21,;f8g7 a6a7|20,;f5g4 a6a7 f8g7 a7a8r g8a8 b7a8 g4d1 f1d1 f6f4 d5g2
+f8g7 Excellent	18,;15|18,;a6a7 f5g4|-8,;b7b4 f5g4 a6a7 g4d1 f1d1 c5d5 d1d5 g8a8 d5a5 f6a1
+a6a7 Best	10,;14|10,;f5g4 a7a8q g8a8 b7a8 g4d1 f1d1 f6f4 d5g2 c5h5 h2h3|18,;c5a5 f1e1 g8f8 b7b6 a5a3 e1e7 f5g4 d1e1 g4f3 a7a8q
+c5a5 Excellent	25,;15|25,;f1e1 g8f8|5,;b7b6 a5a3 d1c1 g7h6 c1c7 f5e6 d5g2 d6d5 g2d5 g8d8
+g1h1 Good	-10,;14|-10,;g8f8 d5g2 a5a4 d1d5 a4a3 b7b6 f6c3 d5f5 g6f5 f1g1|13,;f5g4
+g8f8 Best	-8,;15|-8,;d5g2 a5a3 b7b6 f8c8 d1d6 f6c3 a7a8r a3a8 g2a8 c8a8|-11,;f1e1 f5g4
+f1e1 Best	-5,;15|-5,;f5g4 d1d3|0,;h7h5 d5f7 f8f7 a7a8q a5a8 b7a8 f5g4 d1b1 f6f4 e1f1
+a5a3 Excellent	51,;15|51,;e1e7 f5g4|-17,;b7e7 f6c3 a7a8r a3a8 d5a8 f8a8 d1d6 c3f3 h1g1 f3g4
+b7e7 Excellent	-21,;17|-21,;f6c3 a7a8q|-4,;f6b2 e1e3 a3a5 a7a8r a5a8 d5a8 f8a8 e7d6 g7h6 e3g3
+f6b2 Excellent	-6,;16|-6,;e1e3 a3a5|-10,;a7a8q a3a8 d5a8 f8a8 d1d6 a8a1 e7e3 f5h3 d6d2 a1e1
+a7a8b Excellent	-5,;17|-5,;a3a8 d5a8|-3,;f5c2 e1e2 a3a8 d5a8 f8a8 e7d6 b2b7 d6d5 b7d5 d1d5
+f5c2 Best	-1,;18|-1,;e1e2 a3a8 d5a8 f8a8 e7d6 b2b7 d6d5 b7d5 d1d5 c2b3|-6,;e7e2 a3a8 d5a8 f8a8 d1d6 a8a4 e2e5 b2e5 f4e5 c2f5
+e7b7 Good	-165,;16|-165,;b2c3 b7c6|-159,;b2b7 a8b7 c2d1 e1d1 f8e8 d5f3 a3a2 f4f5 e8e3 f5g6
+b2f6 Good	-8,;16|-8,;d1c1 c2f5 b7e7 a3a8 d5a8 f8a8 e7f6 g7f6 c1a1 a8a1|-86,;e1e6 f6c3
+d1c1 Best	-20,;18|-20,;c2f5 b7e7 f6e7 e1e7 a3a8 d5a8 f8a8 c1c7 a8f8 c7c6|0,;c2d3 b7e7
+a3a8 Excellent	13,;13|13,;c1c2 a8a4 d5c4 f8a8 e1f1 a8a5 c4f7 a4f4 f1f4 f6a1|-79,;d5f7 f8b8
+d5f7 Tricky	-84,;14|-84,;f8b8 b7g2 f6f7 g2c2 a8a2 c2c3 g7g8 c3h3 f7b7 h1g1|-82,;a8b8 b7a7
+a8b8 Best	-82,;16|-82,;b7a7 b8a8 a7b7 f8b8 b7g2 c2f5 f7d5 a8a7 g2g5 h7h5|-217,;b7e7 f8f7
+b7a7 Great	-112,;16|-112,;b8a8 a7b7 f8b8 b7f3 c2f5 f7d5 a8a5 c1c7 g7h6 c7f7|-17,;g7h6 c1c2
+g7h6 Inaccuracy	-11,;15|-11,;c1c2 b8a8|-66,;f7g8 f8g8 c1c2 f6f4 c2c7 g8h8 c7f7 f4d2 a7e3 d2e3
+f7g8 Good	-35,;14|-35,;f8g8 c1c2 f6f4 c2f2 f4g5 a7d4 g8e8 e1f1 g5e7 f2f7|-6,;f6h8 c1c2
+f6h8 Good	-19,;14|-19,;c1c2 h8g8 a7d4 b8e8 e1e8 f8e8 d4d6 g8f7 d6d1 f7f5|-48,;a7e7 h8g8
+e1e3 Inaccuracy	-131,;15|-131,;c2f5 g8d5 b8b4 a7e7 h8f6 c1c7 f6e7 e3e7 b4f4 e7h7|-23,;c2e4 e3e4
+c2e4 Inaccuracy	-6,;14|-6,;e3e4 h8g8|-134,;h1g1 e4f5 g8d5 h8b2 c1d1 b2c2 d5f3 b8b2 f3e2 c2c5
+e3e4 Best	-9,;17|-9,;h8g8 a7d4 g8b3 e4e3 b3b7 h1g1 b7d7 f4f5 f8f5 e3h3|419,;b8c8 c1c8 f8c8 g8c4 c8c5 h1g2 h8c8 c4e2 c8f5 a7e7
+h8g8 Great	-12,;15|-12,;a7d4 g8b3 e4e3 b3b7 h1g1 b7d7 c1e1 b8c8 f4f5 d7f5|-34,;a7e7
+a7e7 Best	-50,;13|-50,;g8d5 e7h4 h6g7 c1c7 f8f7 c7f7 g7f7 h4e7 f7g8 e7e6|-32,;f8f5
+f8f7 Excellent	-5,;17|-5,;e7d6 f7f5 e4e3 b8b3 d6e6 g8e6 e3e6 b3b2 c1e1 h6h5|-14,;e7g5 h6g7 g5d5 g8d8 e4e6 b8b6 c1f1 d8d7 d5d4 g7h6
+e7g5 Excellent	-3,;21|-3,;h6g7 g5d5
+h6g7 Forced	0,;16|0,;g5d5 g8f8 d5d4 g7g8 d4d5|-37,;c1e1
+g5d5 Best	-3,;16|-3,;g8f8 d5d4|0,;b8c8 c1c8 g8c8 d5d6 c8c1 h1g2 c1c2 g2f3 c2h2 d6e5
+f7f5 Excellent	-1,;17|-1,;d5d6 g7h6 h1g1 g8b3 c1e1 b8b7 e4e3 b3a4 e3h3 h6g7|-5,;e4e7 g7h6 d5g8 b8g8 c1d1 g8d8 d1d4 d6d5 h1g2 g6g5
+d5c6 Good	-65,;15|-65,;g8b3 c6c3|-36,;g7h6 c6d6
+b8b5 Good	-10,;15|-10,;c6d6 g7h6|-49,;e4e3 g8b8 c6c3 g7h6 e3h3 f5h5 h3h5 b5h5 c3c8 b8c8
+c1e1 Inaccuracy	-107,;16|-107,;g8d5 c6d5 b5d5 e4e7 f5f7 h1g2 h7h5 e7e4 d5d3 e1e2|-71,;g8b3
+g8b3 Best	-66,;14|-66,;h1g1 b3d3 e4e7 g7h6 c6d7 f5g5 f4g5 b5g5 g1f2 d3d4|-113,;c6d6 b3f3
+e4e6 Best	-81,;15|-81,;b5d5 e6e3|-74,;b5c5 e6e7 g7h6 c6b7 b3g8 e7e8 g8d5 b7d5 c5d5 e1e7
+f5f4 Inaccuracy	-48,;15|-48,;e6d6 b5c5|-337,;e6e7 g7h6 e7e3 b3d5 c6d5 b5d5 e3h3 d5h5 h3d3 d6d5
+e6d6 Great	-41,;14|-41,;b5c5 d6d7|-25,;b5h5 d6d2 g7h6 d2g2 h5f5 g2g3 b3f7 c6c3 g6g5 c3e3
+b5f5 Excellent	0,;17|0,;e1g1 b3e3 d6g6 h7g6 c6g6 g7f8 g6d6 f8e8 d6c6 e8f7|-15,;d6d7 g7h6
+e1g1 Best	0,;26|0,;f5f6 d6d7 f6f7 d7f7 b3f7 c6c3 g7h6 c3h3 h6g7|0,;b3e3 d6g6 h7g6 c6g6 g7f8 g6d6 f8e8 d6c6 e8f7 c6d7
+b3e3 Excellent	0,;26|0,;d6g6 h7g6 c6g6 g7f8 g6d6 f8e8 d6c6 e8f7 c6d7 f7f6|0,;d6e6 e3d4 e6d6 d4e5 d6e6
+d6g6 Brilliant	0,;36|0,;h7g6 c6g6 g7f8 g6d6 f8e8 d6c6 e8e7 c6c7 e7e6 c7c8|100000,3;g7f8 g6g8 f8e7 g1g7 f5f7 g8e8
+h7g6 Best	0,;15|0,;c6g6 g7f8 g6d6 f8e8 d6b8 e8d7 b8b7 d7d8 b7b8|-561,;g1g6 g7f7
+c6g6 Best	0,;39|0,;g7f8 g6d6 f8e8 d6c6 e8d8 c6d6|100000,1;g7h8 g6h6
+g7f8 Great	0,;12|0,;g6d6 f8e8 d6b8 e8d7 b8b7 d7d6 b7b8 d6d5 b8a8 d5c4|-361,;g6h6 f8e7
+g6d6 Great	0,;38|0,;f8e8 d6c6 e8d8 c6d6 d8e8|0,;f8f7 d6d7 f7f6 d7d8 f6f7
+f8e8 Best	0,;39|0,;d6c6 e8e7 c6c7 e7e6 c7c8 e6e7|0,;d6b8 e8d7 b8b7 d7d6 b7b8
+d6c6 Best	0,;33|0,;e8d8 c6d6 d8e8 d6b8 e8d7 b8b7 d7d6 b7b8 d6e7 b8c7|0,;e8e7 c6c7 e7f8 c7d8 f8f7 d8d7 e3e7 g1g7 f7g7 d7e7
+e8d8 Best	0,;14|0,;c6d6 d8e8 d6b8 e8d7 b8b7 d7d6 b7b8|-283,;g1g8 f5f8
+c6d6 Great	0,;27|0,;d8e8 d6c6 e8f7 c6d7 e3e7 g1g7 f7g7 d7e7 g7g6 e7e2|0,;d8c8 g1g8 f5f8 g8f8 f4f8 d6f8 c8c7 f8g7 c7d8 g7f6
+d8e8 Best	0,;27|0,;d6c6 e8f7 c6d7 e3e7 g1g7 f7g7 d7e7 g7h6 e7d8 f5f8|0,;d6b8 e8d7 b8b7 d7d6 b7b8
+d6c6 Best	0,;30|0,;e8f8 c6d6|0,;e8e7 c6c7 e7f8 c7b8 f8f7 b8c7 e3e7 g1g7 f7g7 c7e7
+e8d8 Best	0,;12|0,;c6d6 d8e8|-267,;g1g8 f5f8
+c6d6 Great	0,;28|0,;d8e8|0,;d8c8
+d8e8 -	0,;36|0,;d6c6|0,;d6b8 e8d7 b8b7 d7d8 b7b8 d8e7 b8c7 e7e6 c7c6 e6f7
+LINE
+start -	28,;17|28,;e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 d2d3 b7b5|19,;g1f3 d7d5 d2d4 g8f6 c2c4 e7e6 g2g3 f8b4 c1d2 a7a5
+e2e4 -	25,;17|25,;e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 d2d3 b7b5 a4b3|35,;c7c5 g1f3
+c7c5 -	37,;17|37,;g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1g5 e7e6|26,;b1c3 b8c6
+b1c3 -	20,;17|20,;b8c6 g1f3|32,;d7d6 g1e2 a7a6 d2d4 c5d4 e2d4 g8f6 c1g5 e7e6 f2f4
+b8c6 -	20,;19|20,;g1e2 g7g6|17,;g1f3 g7g6 d2d4 c5d4 f3d4 f8g7 c1e3 g8f6 d4c6 b7c6
+g1e2 -	20,;15|20,;g7g6 d2d4|28,;g8f6 d2d4 c5d4 e2d4 e7e5 d4b5 d7d6 c1g5 a7a6 b5a3
+c6d4 -	26,;15|26,;e2d4 c5d4|23,;d2d3 e7e5 e2d4 e5d4 c3d5 g8e7 c1g5 h7h6 d1h5 h6g5
+b2b3 -	11,;16|11,;g7g6 e2d4 c5d4 c3e2 f8g7 c1b2 e7e5 c2c3 g8f6 c3d4|28,;d7d6 c1b2
+g7g6 -	12,;16|12,;c1b2 f8g7 e2d4 g7d4 d1f3 d7d6 e1c1 a7a6 f1e2 h7h5|10,;e2d4 c5d4
+c1b2 -	17,;17|17,;f8g7 e2d4|42,;e7e5 e2d4 e5d4 c3d5 f8g7 d1f3 g8f6 f1c4 e8g8 d5f6
+f8g7 -	29,;14|29,;e2d4 g7d4 d1f3 d7d6 e1c1 a7a6 d1e1 c8d7 e4e5 d6e5|-23,;h2h4 g8f6
+c3b5 -	-115,;16|-115,;d4f3 g2f3 g7b2 a1b1 b2g7 c2c4 d7d6 f1g2 g8f6 d2d4|58,;d4e6 b2g7 e6g7 d2d4 g8f6 b5c3 d8a5 d1d2 c5d4 e2d4
+d4b5 Blunder	742,;18|742,;b2g7 b5d6 g7h8 f7f6 e2c3 e8f8 f1c4 d6c4 b3c4 g8h6|-615,;e4e5
+b2g7 Great	725,;17|725,;f7f6 g7h8 e8f8 e4e5 g8h6 e2g3 b5d4 c2c3 d4f5 g3f5|744,;d7d5 g7h8 f7f6 e2c3 b5d6 e4d5 d6f7 f1e2 e8f8 e1g1
+LINE
+start -	28,;17|28,;e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 d2d3 b7b5|19,;g1f3 d7d5 d2d4 g8f6 c2c4 e7e6 g2g3 f8b4 c1d2 a7a5
+e2e4 -	25,;17|25,;e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 d2d3 b7b5 a4b3|35,;c7c5 g1f3
+c7c5 -	37,;17|37,;g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1g5 e7e6|26,;b1c3 b8c6
+b1c3 -	20,;17|20,;b8c6 g1f3|32,;d7d6 g1e2 a7a6 d2d4 c5d4 e2d4 g8f6 c1g5 e7e6 f2f4
+b8c6 -	20,;19|20,;g1e2 g7g6|17,;g1f3 g7g6 d2d4 c5d4 f3d4 f8g7 c1e3 g8f6 d4c6 b7c6
+g1e2 -	20,;15|20,;g7g6 d2d4|28,;g8f6 d2d4 c5d4 e2d4 e7e5 d4b5 d7d6 c1g5 a7a6 b5a3
+c6d4 -	26,;15|26,;e2d4 c5d4|23,;d2d3 e7e5 e2d4 e5d4 c3d5 g8e7 c1g5 h7h6 d1h5 h6g5
+b2b3 -	11,;16|11,;g7g6 e2d4 c5d4 c3e2 f8g7 c1b2 e7e5 c2c3 g8f6 c3d4|28,;d7d6 c1b2
+g7g6 -	12,;16|12,;c1b2 f8g7 e2d4 g7d4 d1f3 d7d6 e1c1 a7a6 f1e2 h7h5|10,;e2d4 c5d4
+c1b2 -	17,;17|17,;f8g7 e2d4|42,;e7e5 e2d4 e5d4 c3d5 f8g7 d1f3 g8f6 f1c4 e8g8 d5f6
+f8g7 -	29,;14|29,;e2d4 g7d4 d1f3 d7d6 e1c1 a7a6 d1e1 c8d7 e4e5 d6e5|-23,;h2h4 g8f6
+c3b5 -	-115,;16|-115,;d4f3 g2f3 g7b2 a1b1 b2g7 c2c4 d7d6 f1g2 g8f6 d2d4|58,;d4e6 b2g7 e6g7 d2d4 g8f6 b5c3 d8a5 d1d2 c5d4 e2d4
+d4f3 -	-116,;17|-116,;g2f3 g7b2 a1b1 b2g7 c2c4 d7d6 b5c3 g8f6 d2d4 d8a5
+g2f3 -	-115,;17|-115,;g7b2 a1b1 b2g7 c2c4 d7d6 b5c3 e7e6 f1g2 g8e7 f3f4|610,;g8f6 c2c4
+g7b2 -	-108,;14|-108,;a1b1 b2g7 f1g2 g8f6 b3b4 a7a6 b5c3 c5b4 b1b4 e8g8|-192,;e2c3 b2a1
+a1b1 -	-107,;16|-107,;b2g7 f1g2 d7d5 e4d5 g8h6 e2g3 e8g8 b5c3 e7e6 d5e6|-60,;b2f6 c2c4 d7d6 d2d4 a7a6 b5c3 c5d4 e2d4 d8a5 d1d2
+b2g7 -	-112,;16|-112,;c2c4 d7d6|-114,;f1g2 d7d5 e4d5 g8h6 f3f4 e8g8 b5c3 h6f5 h2h4 e7e6
+c2c4 -	-118,;15|-118,;d7d6 d2d4 a7a6 b5c3 c5d4 e2d4 g8f6 f1g2 f6h5 d1d2|-76,;a7a6 b5c3 e7e6 f1g2 g8e7 f3f4 e8g8 h2h4 h7h5 b3b4
+g8h6 -	-64,;17|-64,;d2d4 c5d4|-83,;h2h4 f7f5 f3f4 f5e4 h4h5 d7d5 c4d5 c8g4 d1c2 g4f3
+d2d4 -	-58,;17|-58,;a7a6 b5c3 c5d4 e2d4 e8g8 d1d2 e7e6 f1g2 b7b5 e1g1|-58,;c5d4
+a7a6 -	-56,;17|-56,;b5c3 c5d4 e2d4 e8g8 d1d2 e7e6 f3f4 b7b5 f1g2 d8h4|-579,;d4c5 a6b5 c4b5 a8a2 b3b4 d7d6 d1d5 a2a7 f1g2 c8e6
+b5c3 -	-73,;15|-73,;c5d4 e2d4 e8g8 d1d2 e7e6 f1g2 f7f5 f3f4 f5e4 c3e4|-24,;d8a5 d1d2
+d8a5 -	-16,;16|-16,;d1d2 c5d4 e2d4 e8g8 b1d1 b7b5 c4b5 a6b5 f1b5 f7f5|-30,;b3b4 c5b4 d1a4 a5a4 c3a4 b7b5 c4b5 a6b5 a4b6 a8b8
+a2a3 -	-103,;16|-103,;c5d4 b3b4 a5h5 e2d4 h5h4 f1g2 e8g8 d1d3 b7b5 c4c5|0,;d7d6 b3b4 c5b4 a3b4 a5d8 f1g2 e8g8 e1g1 c8e6 d1d3
+a5a3 Mistake	136,;17|136,;b3b4 c5b4 b1a1 a3a1 d1a1 b4c3 e2c3 g7d4 a1c1 d4c3|54,;c3d5 a3a5
+b3b4 Great	149,;16|149,;c5b4 b1a1 a3a1 d1a1 b4c3 e2c3 g7d4 a1c1 d4c3 c1c3|180,;c5d4 b1b3
+c5b4 Best	167,;17|167,;b1a1 a3a1|-109,;c3d5 a3a5 d1d2 e7e6 d2b4 a5b4 d5b4 e8g8 h2h4 d7d6
+b1a1 Great	185,;17|185,;a3a1 d1a1 b4c3 e2c3 g7d4 a1c1 d4c3 c1c3 f7f6 c4c5|362,;a3c3 e2c3 b4c3 h2h4 d7d6 h4h5 a6a5 h5g6 h7g6 d1d3
+a3b2 Blunder	669,;16|669,;c3a4 b2a1 d1a1 b7b5 a4b6 a8b8 c4c5 c8b7 a1c1 f7f5|29,;a1a2 b4c3 a2b2 c3b2 d1c2 d7d6 h2h4 a6a5 c2b2 a5a4
+c3a4 Great	651,;20|651,;b2a1 d1a1 b7b5 a4b6 a8b8 c4c5 b4b3 f1h3 a6a5 a1a5|769,;b2a3 a1a3 b4a3 a4b6 a8b8 f1g2 e8g8 e1g1 d7d6 d1a4
+b2a1 Best	661,;18|661,;d1a1 b7b5 a4b6 a8b8 c4c5 d7d6 b6c8 b8c8 f1h3 c8a8|-824,;a4b6 a1d1 e1d1 a8b8 f1h3 e7e6 d1d2 d7d6 b6c8 b8c8
+LINE
+start -	28,;17|28,;e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 d2d3 b7b5|19,;g1f3 d7d5 d2d4 g8f6 c2c4 e7e6 g2g3 f8b4 c1d2 a7a5
+e2e4 -	25,;17|25,;e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 d2d3 b7b5 a4b3|35,;c7c5 g1f3
+c7c5 -	37,;17|37,;g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1g5 e7e6|26,;b1c3 b8c6
+b1c3 -	20,;17|20,;b8c6 g1f3|32,;d7d6 g1e2 a7a6 d2d4 c5d4 e2d4 g8f6 c1g5 e7e6 f2f4
+b8c6 -	20,;19|20,;g1e2 g7g6|17,;g1f3 g7g6 d2d4 c5d4 f3d4 f8g7 c1e3 g8f6 d4c6 b7c6
+g1e2 -	20,;15|20,;g7g6 d2d4|28,;g8f6 d2d4 c5d4 e2d4 e7e5 d4b5 d7d6 c1g5 a7a6 b5a3
+c6d4 -	26,;15|26,;e2d4 c5d4|23,;d2d3 e7e5 e2d4 e5d4 c3d5 g8e7 c1g5 h7h6 d1h5 h6g5
+b2b3 -	11,;16|11,;g7g6 e2d4 c5d4 c3e2 f8g7 c1b2 e7e5 c2c3 g8f6 c3d4|28,;d7d6 c1b2
+g7g6 -	12,;16|12,;c1b2 f8g7 e2d4 g7d4 d1f3 d7d6 e1c1 a7a6 f1e2 h7h5|10,;e2d4 c5d4
+c1b2 -	17,;17|17,;f8g7 e2d4|42,;e7e5 e2d4 e5d4 c3d5 f8g7 d1f3 g8f6 f1c4 e8g8 d5f6
+f8g7 -	29,;14|29,;e2d4 g7d4 d1f3 d7d6 e1c1 a7a6 d1e1 c8d7 e4e5 d6e5|-23,;h2h4 g8f6
+c3b5 -	-115,;16|-115,;d4f3 g2f3 g7b2 a1b1 b2g7 c2c4 d7d6 f1g2 g8f6 d2d4|58,;d4e6 b2g7 e6g7 d2d4 g8f6 b5c3 d8a5 d1d2 c5d4 e2d4
+d4f3 -	-116,;17|-116,;g2f3 g7b2 a1b1 b2g7 c2c4 d7d6 b5c3 g8f6 d2d4 d8a5
+g2f3 -	-115,;17|-115,;g7b2 a1b1 b2g7 c2c4 d7d6 b5c3 e7e6 f1g2 g8e7 f3f4|610,;g8f6 c2c4
+g7b2 -	-108,;14|-108,;a1b1 b2g7 f1g2 g8f6 b3b4 a7a6 b5c3 c5b4 b1b4 e8g8|-192,;e2c3 b2a1
+a1b1 -	-107,;16|-107,;b2g7 f1g2 d7d5 e4d5 g8h6 e2g3 e8g8 b5c3 e7e6 d5e6|-60,;b2f6 c2c4 d7d6 d2d4 a7a6 b5c3 c5d4 e2d4 d8a5 d1d2
+b2g7 -	-112,;16|-112,;c2c4 d7d6|-114,;f1g2 d7d5 e4d5 g8h6 f3f4 e8g8 b5c3 h6f5 h2h4 e7e6
+c2c4 -	-118,;15|-118,;d7d6 d2d4 a7a6 b5c3 c5d4 e2d4 g8f6 f1g2 f6h5 d1d2|-76,;a7a6 b5c3 e7e6 f1g2 g8e7 f3f4 e8g8 h2h4 h7h5 b3b4
+g8h6 -	-64,;17|-64,;d2d4 c5d4|-83,;h2h4 f7f5 f3f4 f5e4 h4h5 d7d5 c4d5 c8g4 d1c2 g4f3
+d2d4 -	-58,;17|-58,;a7a6 b5c3 c5d4 e2d4 e8g8 d1d2 e7e6 f1g2 b7b5 e1g1|-58,;c5d4
+a7a6 -	-56,;17|-56,;b5c3 c5d4 e2d4 e8g8 d1d2 e7e6 f3f4 b7b5 f1g2 d8h4|-579,;d4c5 a6b5 c4b5 a8a2 b3b4 d7d6 d1d5 a2a7 f1g2 c8e6
+b5c3 -	-73,;15|-73,;c5d4 e2d4 e8g8 d1d2 e7e6 f1g2 f7f5 f3f4 f5e4 c3e4|-24,;d8a5 d1d2
+d8a5 -	-16,;16|-16,;d1d2 c5d4 e2d4 e8g8 b1d1 b7b5 c4b5 a6b5 f1b5 f7f5|-30,;b3b4 c5b4 d1a4 a5a4 c3a4 b7b5 c4b5 a6b5 a4b6 a8b8
+a2a3 -	-103,;16|-103,;c5d4 b3b4 a5h5 e2d4 h5h4 f1g2 e8g8 d1d3 b7b5 c4c5|0,;d7d6 b3b4 c5b4 a3b4 a5d8 f1g2 e8g8 e1g1 c8e6 d1d3
+c5d4 -	-105,;17|-105,;b3b4 a5h5|-822,;d1d3 d4c3 b3b4 a5d8 e2c3 d7d6 d3e3 c8e6 c3d5 e8g8
+b3b4 -	-98,;16|-98,;a5h5 e2d4 h5h4 f1g2 e8g8 d4e2 a6a5 b4b5 d7d6 e1g1|-91,;a5e5 f3f4 e5b8 c3d5 b7b6 c4c5 c8b7 f1g2 b7d5 e4d5
+a5a3 Mistake	189,;18|189,;b1b3 a3b3|-292,;d1a4 a3a4 c3a4 b7b5 a4b6 a8b8 c4c5 c8b7 b1d1 e7e5
+b1b3 Great	170,;17|170,;a3b3 d1b3|706,;a3b4 b3b4 d4c3 b4b3 d7d6 e2c3 c8d7 d1d2 a6a5
+a3b3 Great	165,;17|165,;d1b3 d4c3 e2c3 e8g8 c3d5 b7b5 d5e7 g8h8 f1e2 c8b7|-845,;c3d5 b3d1 e1d1 a8b8 d5b6 e8d8 e2f4 g7e5 f4d5
+d1b3 Best	197,;16|197,;d4c3 e2c3 d7d6 c3d5 e8g8 d5e7 g8h8 e7c8 a8c8 f1h3|585,;e8g8 c3d5 b7b5 c4c5 a6a5 f1g2 e7e6 d5b6 a8a6 b4a5
+LINE
+start -	28,;17|28,;e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 d2d3 b7b5|19,;g1f3 d7d5 d2d4 g8f6 c2c4 e7e6 g2g3 f8b4 c1d2 a7a5
+e2e4 -	25,;17|25,;e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 d2d3 b7b5 a4b3|35,;c7c5 g1f3
+c7c5 -	37,;17|37,;g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1g5 e7e6|26,;b1c3 b8c6
+b1c3 -	20,;17|20,;b8c6 g1f3|32,;d7d6 g1e2 a7a6 d2d4 c5d4 e2d4 g8f6 c1g5 e7e6 f2f4
+b8c6 -	20,;19|20,;g1e2 g7g6|17,;g1f3 g7g6 d2d4 c5d4 f3d4 f8g7 c1e3 g8f6 d4c6 b7c6
+g1e2 -	20,;15|20,;g7g6 d2d4|28,;g8f6 d2d4 c5d4 e2d4 e7e5 d4b5 d7d6 c1g5 a7a6 b5a3
+c6d4 -	26,;15|26,;e2d4 c5d4|23,;d2d3 e7e5 e2d4 e5d4 c3d5 g8e7 c1g5 h7h6 d1h5 h6g5
+b2b3 -	11,;16|11,;g7g6 e2d4 c5d4 c3e2 f8g7 c1b2 e7e5 c2c3 g8f6 c3d4|28,;d7d6 c1b2
+g7g6 -	12,;16|12,;c1b2 f8g7 e2d4 g7d4 d1f3 d7d6 e1c1 a7a6 f1e2 h7h5|10,;e2d4 c5d4
+c1b2 -	17,;17|17,;f8g7 e2d4|42,;e7e5 e2d4 e5d4 c3d5 f8g7 d1f3 g8f6 f1c4 e8g8 d5f6
+f8g7 -	29,;14|29,;e2d4 g7d4 d1f3 d7d6 e1c1 a7a6 d1e1 c8d7 e4e5 d6e5|-23,;h2h4 g8f6
+c3b5 -	-115,;16|-115,;d4f3 g2f3 g7b2 a1b1 b2g7 c2c4 d7d6 f1g2 g8f6 d2d4|58,;d4e6 b2g7 e6g7 d2d4 g8f6 b5c3 d8a5 d1d2 c5d4 e2d4
+d4f3 -	-116,;17|-116,;g2f3 g7b2 a1b1 b2g7 c2c4 d7d6 b5c3 g8f6 d2d4 d8a5
+g2f3 -	-115,;17|-115,;g7b2 a1b1 b2g7 c2c4 d7d6 b5c3 e7e6 f1g2 g8e7 f3f4|610,;g8f6 c2c4
+g7b2 -	-108,;14|-108,;a1b1 b2g7 f1g2 g8f6 b3b4 a7a6 b5c3 c5b4 b1b4 e8g8|-192,;e2c3 b2a1
+a1b1 -	-107,;16|-107,;b2g7 f1g2 d7d5 e4d5 g8h6 e2g3 e8g8 b5c3 e7e6 d5e6|-60,;b2f6 c2c4 d7d6 d2d4 a7a6 b5c3 c5d4 e2d4 d8a5 d1d2
+b2g7 -	-112,;16|-112,;c2c4 d7d6|-114,;f1g2 d7d5 e4d5 g8h6 f3f4 e8g8 b5c3 h6f5 h2h4 e7e6
+c2c4 -	-118,;15|-118,;d7d6 d2d4 a7a6 b5c3 c5d4 e2d4 g8f6 f1g2 f6h5 d1d2|-76,;a7a6 b5c3 e7e6 f1g2 g8e7 f3f4 e8g8 h2h4 h7h5 b3b4
+g8h6 -	-64,;17|-64,;d2d4 c5d4|-83,;h2h4 f7f5 f3f4 f5e4 h4h5 d7d5 c4d5 c8g4 d1c2 g4f3
+d2d4 -	-58,;17|-58,;a7a6 b5c3 c5d4 e2d4 e8g8 d1d2 e7e6 f1g2 b7b5 e1g1|-58,;c5d4
+a7a6 -	-56,;17|-56,;b5c3 c5d4 e2d4 e8g8 d1d2 e7e6 f3f4 b7b5 f1g2 d8h4|-579,;d4c5 a6b5 c4b5 a8a2 b3b4 d7d6 d1d5 a2a7 f1g2 c8e6
+b5c3 -	-73,;15|-73,;c5d4 e2d4 e8g8 d1d2 e7e6 f1g2 f7f5 f3f4 f5e4 c3e4|-24,;d8a5 d1d2
+d8a5 -	-16,;16|-16,;d1d2 c5d4 e2d4 e8g8 b1d1 b7b5 c4b5 a6b5 f1b5 f7f5|-30,;b3b4 c5b4 d1a4 a5a4 c3a4 b7b5 c4b5 a6b5 a4b6 a8b8
+a2a3 -	-103,;16|-103,;c5d4 b3b4 a5h5 e2d4 h5h4 f1g2 e8g8 d1d3 b7b5 c4c5|0,;d7d6 b3b4 c5b4 a3b4 a5d8 f1g2 e8g8 e1g1 c8e6 d1d3
+c5d4 -	-105,;17|-105,;b3b4 a5h5|-822,;d1d3 d4c3 b3b4 a5d8 e2c3 d7d6 d3e3 c8e6 c3d5 e8g8
+b3b4 -	-98,;16|-98,;a5h5 e2d4 h5h4 f1g2 e8g8 d4e2 a6a5 b4b5 d7d6 e1g1|-91,;a5e5 f3f4 e5b8 c3d5 b7b6 c4c5 c8b7 f1g2 b7d5 e4d5
+a5h5 -	-97,;15|-97,;e2d4 h5h4|-142,;e2f4 h5e5 c3d5 b7b5 c4c5 c8b7 f4d3 e5b8 f1g2 e7e6
+e2d4 -	-107,;15|-107,;h5h4 f1g2 e8g8 d4e2 d7d6 e1g1 c8e6 c3d5 a8c8 d1d3|-27,;e8g8 h2h4
+h5h4 -	-107,;16|-107,;d4e2 e8g8|-108,;f1g2 e8g8 d4e2 d7d6 e1g1 c8e6 c3d5 a8c8 d1d3 g7e5
+f1g2 -	-116,;14|-116,;e8g8 d4e2|-106,;h6f5 e4f5 g7d4 d1d2 d7d6 c3d5 c8f5 b1d1 e7e5 d5c7
+h6f5 -	-93,;17|-93,;e4f5 g7d4 d1d2 d7d6 c3d5 e8g8 b1d1 d4a7 f5g6 h7g6|-169,;c3d5 f5d4 d5c7 e8f8 c7a8 d4e6 d1d2 e6f4 g2f1 g7e5
+e4f5 Best	-92,;17|-92,;g7d4 d1d2 d7d6 c3d5 e8g8 b1d1 d4f6 d5f6 h4f6 f5g6|-15,;h4d4 d1d4 g7d4 c3d5 a8b8 b1d1 d4b2 e1g1 g6f5 f1e1
+g7d4 Best	-89,;15|-89,;d1d2 d7d6 b1d1 d4f6 c3d5 e8f8 e1g1 f8g7 f3f4 a8b8|-233,;c3e4 d4e5
+LINE
+start -	28,;17|28,;e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 d2d3 b7b5|19,;g1f3 d7d5 d2d4 g8f6 c2c4 e7e6 g2g3 f8b4 c1d2 a7a5
+e2e4 -	25,;17|25,;e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 d2d3 b7b5 a4b3|35,;c7c5 g1f3
+c7c5 -	37,;17|37,;g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1g5 e7e6|26,;b1c3 b8c6
+b1c3 -	20,;17|20,;b8c6 g1f3|32,;d7d6 g1e2 a7a6 d2d4 c5d4 e2d4 g8f6 c1g5 e7e6 f2f4
+b8c6 -	20,;19|20,;g1e2 g7g6|17,;g1f3 g7g6 d2d4 c5d4 f3d4 f8g7 c1e3 g8f6 d4c6 b7c6
+g1e2 -	20,;15|20,;g7g6 d2d4|28,;g8f6 d2d4 c5d4 e2d4 e7e5 d4b5 d7d6 c1g5 a7a6 b5a3
+c6d4 -	26,;15|26,;e2d4 c5d4|23,;d2d3 e7e5 e2d4 e5d4 c3d5 g8e7 c1g5 h7h6 d1h5 h6g5
+b2b3 -	11,;16|11,;g7g6 e2d4 c5d4 c3e2 f8g7 c1b2 e7e5 c2c3 g8f6 c3d4|28,;d7d6 c1b2
+g7g6 -	12,;16|12,;c1b2 f8g7 e2d4 g7d4 d1f3 d7d6 e1c1 a7a6 f1e2 h7h5|10,;e2d4 c5d4
+c1b2 -	17,;17|17,;f8g7 e2d4|42,;e7e5 e2d4 e5d4 c3d5 f8g7 d1f3 g8f6 f1c4 e8g8 d5f6
+f8g7 -	29,;14|29,;e2d4 g7d4 d1f3 d7d6 e1c1 a7a6 d1e1 c8d7 e4e5 d6e5|-23,;h2h4 g8f6
+c3b5 -	-115,;16|-115,;d4f3 g2f3 g7b2 a1b1 b2g7 c2c4 d7d6 f1g2 g8f6 d2d4|58,;d4e6 b2g7 e6g7 d2d4 g8f6 b5c3 d8a5 d1d2 c5d4 e2d4
+d4f3 -	-116,;17|-116,;g2f3 g7b2 a1b1 b2g7 c2c4 d7d6 b5c3 g8f6 d2d4 d8a5
+g2f3 -	-115,;17|-115,;g7b2 a1b1 b2g7 c2c4 d7d6 b5c3 e7e6 f1g2 g8e7 f3f4|610,;g8f6 c2c4
+g7b2 -	-108,;14|-108,;a1b1 b2g7 f1g2 g8f6 b3b4 a7a6 b5c3 c5b4 b1b4 e8g8|-192,;e2c3 b2a1
+a1b1 -	-107,;16|-107,;b2g7 f1g2 d7d5 e4d5 g8h6 e2g3 e8g8 b5c3 e7e6 d5e6|-60,;b2f6 c2c4 d7d6 d2d4 a7a6 b5c3 c5d4 e2d4 d8a5 d1d2
+b2g7 -	-112,;16|-112,;c2c4 d7d6|-114,;f1g2 d7d5 e4d5 g8h6 f3f4 e8g8 b5c3 h6f5 h2h4 e7e6
+c2c4 -	-118,;15|-118,;d7d6 d2d4 a7a6 b5c3 c5d4 e2d4 g8f6 f1g2 f6h5 d1d2|-76,;a7a6 b5c3 e7e6 f1g2 g8e7 f3f4 e8g8 h2h4 h7h5 b3b4
+g8h6 -	-64,;17|-64,;d2d4 c5d4|-83,;h2h4 f7f5 f3f4 f5e4 h4h5 d7d5 c4d5 c8g4 d1c2 g4f3
+d2d4 -	-58,;17|-58,;a7a6 b5c3 c5d4 e2d4 e8g8 d1d2 e7e6 f1g2 b7b5 e1g1|-58,;c5d4
+a7a6 -	-56,;17|-56,;b5c3 c5d4 e2d4 e8g8 d1d2 e7e6 f3f4 b7b5 f1g2 d8h4|-579,;d4c5 a6b5 c4b5 a8a2 b3b4 d7d6 d1d5 a2a7 f1g2 c8e6
+b5c3 -	-73,;15|-73,;c5d4 e2d4 e8g8 d1d2 e7e6 f1g2 f7f5 f3f4 f5e4 c3e4|-24,;d8a5 d1d2
+d8a5 -	-16,;16|-16,;d1d2 c5d4 e2d4 e8g8 b1d1 b7b5 c4b5 a6b5 f1b5 f7f5|-30,;b3b4 c5b4 d1a4 a5a4 c3a4 b7b5 c4b5 a6b5 a4b6 a8b8
+a2a3 -	-103,;16|-103,;c5d4 b3b4 a5h5 e2d4 h5h4 f1g2 e8g8 d1d3 b7b5 c4c5|0,;d7d6 b3b4 c5b4 a3b4 a5d8 f1g2 e8g8 e1g1 c8e6 d1d3
+c5d4 -	-105,;17|-105,;b3b4 a5h5|-822,;d1d3 d4c3 b3b4 a5d8 e2c3 d7d6 d3e3 c8e6 c3d5 e8g8
+b3b4 -	-98,;16|-98,;a5h5 e2d4 h5h4 f1g2 e8g8 d4e2 a6a5 b4b5 d7d6 e1g1|-91,;a5e5 f3f4 e5b8 c3d5 b7b6 c4c5 c8b7 f1g2 b7d5 e4d5
+a5h5 -	-97,;15|-97,;e2d4 h5h4|-142,;e2f4 h5e5 c3d5 b7b5 c4c5 c8b7 f4d3 e5b8 f1g2 e7e6
+e2d4 -	-107,;15|-107,;h5h4 f1g2 e8g8 d4e2 d7d6 e1g1 c8e6 c3d5 a8c8 d1d3|-27,;e8g8 h2h4
+h5h4 -	-107,;16|-107,;d4e2 e8g8|-108,;f1g2 e8g8 d4e2 d7d6 e1g1 c8e6 c3d5 a8c8 d1d3 g7e5
+f1g2 -	-116,;14|-116,;e8g8 d4e2|-106,;h6f5 e4f5 g7d4 d1d2 d7d6 c3d5 c8f5 b1d1 e7e5 d5c7
+h6f5 -	-93,;17|-93,;e4f5 g7d4 d1d2 d7d6 c3d5 e8g8 b1d1 d4a7 f5g6 h7g6|-169,;c3d5 f5d4 d5c7 e8f8 c7a8 d4e6 d1d2 e6f4 g2f1 g7e5
+d4f5 Blunder	-670,;16|-670,;g7c3 e1e2 g6f5 d1d3 c3f6 f3f4 h4f4 d3g3 f4g3 h2g3|-20,;g6f5 c3d5 a8b8 e4f5 b7b5 c4c5 c8b7 f3f4 e7e6
+g7c3 Great	-658,;15|-658,;e1e2 g6f5 d1d3 c3e5 e4f5 d7d6 f3f4 h4f4 g2e4 e7e6|-670,;e1f1 g6f5 f3f4 h4f4 d1c1 f4c1 b1c1 c3b2 c1c2 b2e5
+e1f1 -	-666,;16|-666,;g6f5 f3f4 h4f4 b1b3 c3e5 e4f5 f4c4 b3d3 d7d6 g2d5|-39,;h4f4 f5e3 e7e6 h2h4 b7b5 h4h5 c8b7 d1d3 c3g7
+g6f5 Best	-655,;18|-655,;f3f4 h4f4 b1b3 c3e5 e4f5 f4c4 b3d3 c4h4 d3h3 h4f6|-662,;b1b3 c3e5 f3f4 h4f4 e4f5 f4c4 b3d3 c4h4 d3h3 h4f6
+LINE
+start -	28,;17|28,;e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 d2d3 b7b5|19,;g1f3 d7d5 d2d4 g8f6 c2c4 e7e6 g2g3 f8b4 c1d2 a7a5
+e2e4 -	25,;17|25,;e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 d2d3 b7b5 a4b3|35,;c7c5 g1f3
+c7c5 -	37,;17|37,;g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1g5 e7e6|26,;b1c3 b8c6
+b1c3 -	20,;17|20,;b8c6 g1f3|32,;d7d6 g1e2 a7a6 d2d4 c5d4 e2d4 g8f6 c1g5 e7e6 f2f4
+b8c6 -	20,;19|20,;g1e2 g7g6|17,;g1f3 g7g6 d2d4 c5d4 f3d4 f8g7 c1e3 g8f6 d4c6 b7c6
+g1e2 -	20,;15|20,;g7g6 d2d4|28,;g8f6 d2d4 c5d4 e2d4 e7e5 d4b5 d7d6 c1g5 a7a6 b5a3
+c6d4 -	26,;15|26,;e2d4 c5d4|23,;d2d3 e7e5 e2d4 e5d4 c3d5 g8e7 c1g5 h7h6 d1h5 h6g5
+b2b3 -	11,;16|11,;g7g6 e2d4 c5d4 c3e2 f8g7 c1b2 e7e5 c2c3 g8f6 c3d4|28,;d7d6 c1b2
+g7g6 -	12,;16|12,;c1b2 f8g7 e2d4 g7d4 d1f3 d7d6 e1c1 a7a6 f1e2 h7h5|10,;e2d4 c5d4
+c1b2 -	17,;17|17,;f8g7 e2d4|42,;e7e5 e2d4 e5d4 c3d5 f8g7 d1f3 g8f6 f1c4 e8g8 d5f6
+f8g7 -	29,;14|29,;e2d4 g7d4 d1f3 d7d6 e1c1 a7a6 d1e1 c8d7 e4e5 d6e5|-23,;h2h4 g8f6
+c3b5 -	-115,;16|-115,;d4f3 g2f3 g7b2 a1b1 b2g7 c2c4 d7d6 f1g2 g8f6 d2d4|58,;d4e6 b2g7 e6g7 d2d4 g8f6 b5c3 d8a5 d1d2 c5d4 e2d4
+d4f3 -	-116,;17|-116,;g2f3 g7b2 a1b1 b2g7 c2c4 d7d6 b5c3 g8f6 d2d4 d8a5
+g2f3 -	-115,;17|-115,;g7b2 a1b1 b2g7 c2c4 d7d6 b5c3 e7e6 f1g2 g8e7 f3f4|610,;g8f6 c2c4
+g7b2 -	-108,;14|-108,;a1b1 b2g7 f1g2 g8f6 b3b4 a7a6 b5c3 c5b4 b1b4 e8g8|-192,;e2c3 b2a1
+a1b1 -	-107,;16|-107,;b2g7 f1g2 d7d5 e4d5 g8h6 e2g3 e8g8 b5c3 e7e6 d5e6|-60,;b2f6 c2c4 d7d6 d2d4 a7a6 b5c3 c5d4 e2d4 d8a5 d1d2
+b2g7 -	-112,;16|-112,;c2c4 d7d6|-114,;f1g2 d7d5 e4d5 g8h6 f3f4 e8g8 b5c3 h6f5 h2h4 e7e6
+c2c4 -	-118,;15|-118,;d7d6 d2d4 a7a6 b5c3 c5d4 e2d4 g8f6 f1g2 f6h5 d1d2|-76,;a7a6 b5c3 e7e6 f1g2 g8e7 f3f4 e8g8 h2h4 h7h5 b3b4
+g8h6 -	-64,;17|-64,;d2d4 c5d4|-83,;h2h4 f7f5 f3f4 f5e4 h4h5 d7d5 c4d5 c8g4 d1c2 g4f3
+d2d4 -	-58,;17|-58,;a7a6 b5c3 c5d4 e2d4 e8g8 d1d2 e7e6 f1g2 b7b5 e1g1|-58,;c5d4
+a7a6 -	-56,;17|-56,;b5c3 c5d4 e2d4 e8g8 d1d2 e7e6 f3f4 b7b5 f1g2 d8h4|-579,;d4c5 a6b5 c4b5 a8a2 b3b4 d7d6 d1d5 a2a7 f1g2 c8e6
+b5c3 -	-73,;15|-73,;c5d4 e2d4 e8g8 d1d2 e7e6 f1g2 f7f5 f3f4 f5e4 c3e4|-24,;d8a5 d1d2
+d8a5 -	-16,;16|-16,;d1d2 c5d4 e2d4 e8g8 b1d1 b7b5 c4b5 a6b5 f1b5 f7f5|-30,;b3b4 c5b4 d1a4 a5a4 c3a4 b7b5 c4b5 a6b5 a4b6 a8b8
+a2a3 -	-103,;16|-103,;c5d4 b3b4 a5h5 e2d4 h5h4 f1g2 e8g8 d1d3 b7b5 c4c5|0,;d7d6 b3b4 c5b4 a3b4 a5d8 f1g2 e8g8 e1g1 c8e6 d1d3
+c5d4 -	-105,;17|-105,;b3b4 a5h5|-822,;d1d3 d4c3 b3b4 a5d8 e2c3 d7d6 d3e3 c8e6 c3d5 e8g8
+b3b4 -	-98,;16|-98,;a5h5 e2d4 h5h4 f1g2 e8g8 d4e2 a6a5 b4b5 d7d6 e1g1|-91,;a5e5 f3f4 e5b8 c3d5 b7b6 c4c5 c8b7 f1g2 b7d5 e4d5
+a5h5 -	-97,;15|-97,;e2d4 h5h4|-142,;e2f4 h5e5 c3d5 b7b5 c4c5 c8b7 f4d3 e5b8 f1g2 e7e6
+e2d4 -	-107,;15|-107,;h5h4 f1g2 e8g8 d4e2 d7d6 e1g1 c8e6 c3d5 a8c8 d1d3|-27,;e8g8 h2h4
+h5h4 -	-107,;16|-107,;d4e2 e8g8|-108,;f1g2 e8g8 d4e2 d7d6 e1g1 c8e6 c3d5 a8c8 d1d3 g7e5
+f1g2 -	-116,;14|-116,;e8g8 d4e2|-106,;h6f5 e4f5 g7d4 d1d2 d7d6 c3d5 c8f5 b1d1 e7e5 d5c7
+h6f5 -	-93,;17|-93,;e4f5 g7d4 d1d2 d7d6 c3d5 e8g8 b1d1 d4a7 f5g6 h7g6|-169,;c3d5 f5d4 d5c7 e8f8 c7a8 d4e6 d1d2 e6f4 g2f1 g7e5
+c3d5 -	-180,;16|-180,;f5d4 d5c7 e8f8 c7a8 d4e6 d1d2 e6f4 g2f1 g7e5 a8b6|-146,;g7d4 d1d2 e8g8 e4f5 e7e6 f3f4 e6d5 d2d4 d5c4 d4d6
+g7d4 -	-160,;15|-160,;d1d2 e8g8 e4f5 e7e6 f3f4 e6d5 d2d4 d5c4 d4d6 a6a5|-316,;e1g1 e7e6
+d5c7 -	-637,;15|-637,;e8d8 d1d2 d8c7 e4f5 d4e5 b4b5 a6b5 c4b5 c7d8 d2d5|-561,;e8f8 d1d2 f5e3 c7a8 h4f6 f2e3 d4c3 h2h4 c3d2 e1d2
+e8f8 -	-574,;14|-574,;d1d2 f5e3 c7a8 h4f6 f2e3 d4c3 h2h4 c3d2 e1d2 f6c6|-704,;b1b2 d4b2 d1d2 b2e5 c7a8 f5d4 f3f4 h4f4 d2f4 e5f4
+c7a8 -	-100000,1;26|-100000,1;h4f2|-580,;f5e3 d1d2 h4f6 f2e3 d4c3 e1e2 c3d2 e2d2 d7d5 c4d5
+h4f2 Great	-100000,0;0
+LINE
+start -	28,;17|28,;e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 d2d3 b7b5|19,;g1f3 d7d5 d2d4 g8f6 c2c4 e7e6 g2g3 f8b4 c1d2 a7a5
+e2e4 -	25,;17|25,;e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 d2d3 b7b5 a4b3|35,;c7c5 g1f3
+c7c5 -	37,;17|37,;g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3 a7a6 c1g5 e7e6|26,;b1c3 b8c6
+b1c3 -	20,;17|20,;b8c6 g1f3|32,;d7d6 g1e2 a7a6 d2d4 c5d4 e2d4 g8f6 c1g5 e7e6 f2f4
+b8c6 -	20,;19|20,;g1e2 g7g6|17,;g1f3 g7g6 d2d4 c5d4 f3d4 f8g7 c1e3 g8f6 d4c6 b7c6
+g1e2 -	20,;15|20,;g7g6 d2d4|28,;g8f6 d2d4 c5d4 e2d4 e7e5 d4b5 d7d6 c1g5 a7a6 b5a3
+c6d4 -	26,;15|26,;e2d4 c5d4|23,;d2d3 e7e5 e2d4 e5d4 c3d5 g8e7 c1g5 h7h6 d1h5 h6g5
+b2b3 -	11,;16|11,;g7g6 e2d4 c5d4 c3e2 f8g7 c1b2 e7e5 c2c3 g8f6 c3d4|28,;d7d6 c1b2
+g7g6 -	12,;16|12,;c1b2 f8g7 e2d4 g7d4 d1f3 d7d6 e1c1 a7a6 f1e2 h7h5|10,;e2d4 c5d4
+c1b2 -	17,;17|17,;f8g7 e2d4|42,;e7e5 e2d4 e5d4 c3d5 f8g7 d1f3 g8f6 f1c4 e8g8 d5f6
+f8g7 -	29,;14|29,;e2d4 g7d4 d1f3 d7d6 e1c1 a7a6 d1e1 c8d7 e4e5 d6e5|-23,;h2h4 g8f6
+c3b5 -	-115,;16|-115,;d4f3 g2f3 g7b2 a1b1 b2g7 c2c4 d7d6 f1g2 g8f6 d2d4|58,;d4e6 b2g7 e6g7 d2d4 g8f6 b5c3 d8a5 d1d2 c5d4 e2d4
+d4f3 -	-116,;17|-116,;g2f3 g7b2 a1b1 b2g7 c2c4 d7d6 b5c3 g8f6 d2d4 d8a5
+g2f3 -	-115,;17|-115,;g7b2 a1b1 b2g7 c2c4 d7d6 b5c3 e7e6 f1g2 g8e7 f3f4|610,;g8f6 c2c4
+g7b2 -	-108,;14|-108,;a1b1 b2g7 f1g2 g8f6 b3b4 a7a6 b5c3 c5b4 b1b4 e8g8|-192,;e2c3 b2a1
+a1b1 -	-107,;16|-107,;b2g7 f1g2 d7d5 e4d5 g8h6 e2g3 e8g8 b5c3 e7e6 d5e6|-60,;b2f6 c2c4 d7d6 d2d4 a7a6 b5c3 c5d4 e2d4 d8a5 d1d2
+b2g7 -	-112,;16|-112,;c2c4 d7d6|-114,;f1g2 d7d5 e4d5 g8h6 f3f4 e8g8 b5c3 h6f5 h2h4 e7e6
+c2c4 -	-118,;15|-118,;d7d6 d2d4 a7a6 b5c3 c5d4 e2d4 g8f6 f1g2 f6h5 d1d2|-76,;a7a6 b5c3 e7e6 f1g2 g8e7 f3f4 e8g8 h2h4 h7h5 b3b4
+g8h6 -	-64,;17|-64,;d2d4 c5d4|-83,;h2h4 f7f5 f3f4 f5e4 h4h5 d7d5 c4d5 c8g4 d1c2 g4f3
+d2d4 -	-58,;17|-58,;a7a6 b5c3 c5d4 e2d4 e8g8 d1d2 e7e6 f1g2 b7b5 e1g1|-58,;c5d4
+a7a6 -	-56,;17|-56,;b5c3 c5d4 e2d4 e8g8 d1d2 e7e6 f3f4 b7b5 f1g2 d8h4|-579,;d4c5 a6b5 c4b5 a8a2 b3b4 d7d6 d1d5 a2a7 f1g2 c8e6
+b5c3 -	-73,;15|-73,;c5d4 e2d4 e8g8 d1d2 e7e6 f1g2 f7f5 f3f4 f5e4 c3e4|-24,;d8a5 d1d2
+d8a5 -	-16,;16|-16,;d1d2 c5d4 e2d4 e8g8 b1d1 b7b5 c4b5 a6b5 f1b5 f7f5|-30,;b3b4 c5b4 d1a4 a5a4 c3a4 b7b5 c4b5 a6b5 a4b6 a8b8
+a2a3 -	-103,;16|-103,;c5d4 b3b4 a5h5 e2d4 h5h4 f1g2 e8g8 d1d3 b7b5 c4c5|0,;d7d6 b3b4 c5b4 a3b4 a5d8 f1g2 e8g8 e1g1 c8e6 d1d3
+c5d4 -	-105,;17|-105,;b3b4 a5h5|-822,;d1d3 d4c3 b3b4 a5d8 e2c3 d7d6 d3e3 c8e6 c3d5 e8g8
+b3b4 -	-98,;16|-98,;a5h5 e2d4 h5h4 f1g2 e8g8 d4e2 a6a5 b4b5 d7d6 e1g1|-91,;a5e5 f3f4 e5b8 c3d5 b7b6 c4c5 c8b7 f1g2 b7d5 e4d5
+a5h5 -	-97,;15|-97,;e2d4 h5h4|-142,;e2f4 h5e5 c3d5 b7b5 c4c5 c8b7 f4d3 e5b8 f1g2 e7e6
+e2d4 -	-107,;15|-107,;h5h4 f1g2 e8g8 d4e2 d7d6 e1g1 c8e6 c3d5 a8c8 d1d3|-27,;e8g8 h2h4
+h5h4 -	-107,;16|-107,;d4e2 e8g8|-108,;f1g2 e8g8 d4e2 d7d6 e1g1 c8e6 c3d5 a8c8 d1d3 g7e5
+f1g2 -	-116,;14|-116,;e8g8 d4e2|-106,;h6f5 e4f5 g7d4 d1d2 d7d6 c3d5 c8f5 b1d1 e7e5 d5c7
+h6f5 -	-93,;17|-93,;e4f5 g7d4 d1d2 d7d6 c3d5 e8g8 b1d1 d4a7 f5g6 h7g6|-169,;c3d5 f5d4 d5c7 e8f8 c7a8 d4e6 d1d2 e6f4 g2f1 g7e5
+c3d5 -	-180,;16|-180,;f5d4 d5c7 e8f8 c7a8 d4e6 d1d2 e6f4 g2f1 g7e5 a8b6|-146,;g7d4 d1d2 e8g8 e4f5 e7e6 f3f4 e6d5 d2d4 d5c4 d4d6
+g7d4 -	-160,;15|-160,;d1d2 e8g8 e4f5 e7e6 f3f4 e6d5 d2d4 d5c4 d4d6 a6a5|-316,;e1g1 e7e6
+d1d2 -	-129,;17|-129,;e8g8 e4f5|-114,;e7e5 e4f5 e8g8 f5f6 d7d6 e1g1 c8e6 f3f4 b7b5 d5e7
+e8f8 -	-40,;15|-40,;e4f5 d7d6 f3f4 d4g7 c4c5 c8f5 c5d6 f5b1 d6e7 f8g8|-50,;f3f4 d7d6 e4f5 d4f6 b1b3 c8f5 d5f6 e7f6 g2b7 a8e8
+f3f4 -	-76,;14|-76,;d7d6 e4f5 d4f6 b1b3 c8f5 e1g1 a8c8|-54,;d4f6
+d7d6 -	-44,;15|-44,;e4f5 d4g7 c4c5 c8f5 c5d6 e7d6 b1b3 g7f6 e1g1 f8g7|-93,;b1b3 e7e5 b3h3 h4d8 f4e5 d4e5 e4f5 c8f5 h3g3 a8c8
+e4f5 -	-99,;14|-99,;d4g7 f5f6 g7f6 e1g1 a8b8 c4c5 f8g7 c5d6 e7d6 b1c1|-45,;d4a7
+d4a7 -	-41,;15|-41,;f5f6 e7f6 e1g1 f8g7 d5c7 c8f5 c7a8 f5b1 f1b1 h8a8|-52,;d2b2
+d2b2 -	-53,;16|-53,;h8g8 f5f6|85,;f8g8 f5f6 e7e6 d5e7 g8f8 e1g1 h4f4 f1d1 c8d7 d1d3
+h8g8 -	-53,;17|-53,;f5f6 e7f6|-243,;b4b5 a6b5 c4b5 a7c5 f5f6 e7f6 d5f6 c5f2 b2f2 h4f6
+f5f6 -	-50,;17|-50,;e7f6 d5f6|23,;e7e6 d5e7 e6e5 c4c5 h4f6 e7g8 f8g8 f4e5 f6e7 e1g1
+e7f6 -	-61,;15|-61,;d5f6 a7f2|-66,;e1g1 f8g7 b2c3 c8f5 b1e1 g8e8 c3g3 h4g3 h2g3 a8b8
+d5f6 -	-54,;17|-54,;a7f2 b2f2|-30,;c8f5 b1d1 a7f2 b2f2 h4f6 e1g1 a8c8 f2d4 f6d4 d1d4
+c8f5 -	-18,;15|-18,;b1d1 a7f2 b2f2 h4f6 e1g1 a8c8 f2d4 f6d4 d1d4 b7b5|-46,;e1g1
+b1d1 -	-20,;15|-20,;a7f2 b2f2 h4f6 e1g1 a8c8 f2d4 f6d4 d1d4 b7b5 f1c1|130,;a8c8 e1g1
+a7f2 -	-7,;17|-7,;b2f2 h4f6|-243,;e1e2 f2a7 c4c5 d6c5 b2e5 c5b4 h1f1 b4a3 f1f3 f8g7
+b2f2 -	-16,;18|-16,;h4f6 e1g1 a8c8 f2d4 f6d4 d1d4 b7b5 f1c1 f5e6 d4d6|716,;h4f2 e1f2 a6a5 b4b5 a8c8 d1d4 g8g7 g2b7 c8b8 b7g2
+h4f6 -	-23,;16|-23,;e1g1 a8c8 f2d4 f6d4 d1d4 b7b5 c4b5 a6b5 d4d6 f8g7|-222,;f2d4 a8e8
+e1g1 -	-26,;16|-26,;a8c8 f2d4 f6d4 d1d4 b7b5 c4b5 a6b5 d4d6 f8g7 g2c6|2,;a8e8 g2b7
+a6a5 -	19,;15|19,;g2b7 a8b8|12,;b4b5 a8c8 f2d4 f6d4 d1d4 b7b6 d4d6 c8c4 d6b6 f8g7
+f2b6 -	0,;16|0,;a5b4 d1d6 f6c3 a3b4 a8a4 f1f3 c3b2 f3f2 a4a1 f2f1|19,;a8c8 c4c5 f8g7 b6d6 f6b2 d6d4 b2d4 d1d4 c8c7 f1c1
+a8c8 -	21,;16|21,;c4c5 f8g7 b6d6 f6b2 d6d4 b2d4 d1d4 c8c7 f1c1 f5d7|12,;g2b7 c8c4 b4a5 f8g7 a5a6 f5h3 f1f2 h3g4 d1e1 c4a4
+b6b7 -	-28,;14|-28,;f8g7 b4a5 f5g4 g2f3 g4h3 f3g2 c8b8 b7d5 h3g2 d5g2|-16,;c8c4
+c8c4 -	-13,;16|-13,;b7a6 c4c3 d1d6 f6e7 a6b6 a5b4 a3b4 f8g7 b6d4 g7h6|-29,;b7d5 c4c3
+g2d5 -	-44,;14|-44,;f5c8 b7b8|-38,;c4c2 d5b3 f5c8 b7b6 c2b2 d1d6 f6h4 b6d8 h4d8 d6d8
+c4c8 -	5,;15|5,;b4a5 f8g7|-55,;b7b6 a5b4 a3b4 f8g7 b6d4 c8c2 d4f6 g7f6 b4b5 c2b2
+b4a5 -	6,;14|6,;f5g4 a5a6 f8g7 d1d2 g4e6 f4f5 e6d5 b7d5 c8c5 d5d6|6,;f8g7 a5a6 f5g4 d1d2 g4e6 f4f5 e6d5 b7d5 c8c5 d5d6
+c8c5 -	20,;16|20,;a5a6 f8g7 a6a7 f5g4 d5f3 g4f3 f1f3 c5a5 f4f5 g6g5|5,;b7b4 f5c8
+a5a6 -	21,;15|21,;f8g7 a6a7|20,;f5g4 a6a7 f8g7 a7a8r g8a8 b7a8 g4d1 f1d1 f6f4 d5g2
+f8g7 -	18,;15|18,;a6a7 f5g4|-8,;b7b4 f5g4 a6a7 g4d1 f1d1 c5d5 d1d5 g8a8 d5a5 f6a1
+a6a7 -	10,;14|10,;f5g4 a7a8q g8a8 b7a8 g4d1 f1d1 f6f4 d5g2 c5h5 h2h3|18,;c5a5 f1e1 g8f8 b7b6 a5a3 e1e7 f5g4 d1e1 g4f3 a7a8q
+c5a5 -	25,;15|25,;f1e1 g8f8|5,;b7b6 a5a3 d1c1 g7h6 c1c7 f5e6 d5g2 d6d5 g2d5 g8d8
+g1h1 -	-10,;14|-10,;g8f8 d5g2 a5a4 d1d5 a4a3 b7b6 f6c3 d5f5 g6f5 f1g1|13,;f5g4
+g8f8 -	-8,;15|-8,;d5g2 a5a3 b7b6 f8c8 d1d6 f6c3 a7a8r a3a8 g2a8 c8a8|-11,;f1e1 f5g4
+f1e1 -	-5,;15|-5,;f5g4 d1d3|0,;h7h5 d5f7 f8f7 a7a8q a5a8 b7a8 f5g4 d1b1 f6f4 e1f1
+a5a3 -	51,;15|51,;e1e7 f5g4|-17,;b7e7 f6c3 a7a8r a3a8 d5a8 f8a8 d1d6 c3f3 h1g1 f3g4
+b7e7 -	-21,;17|-21,;f6c3 a7a8q|-4,;f6b2 e1e3 a3a5 a7a8r a5a8 d5a8 f8a8 e7d6 g7h6 e3g3
+f6b2 -	-6,;16|-6,;e1e3 a3a5|-10,;a7a8q a3a8 d5a8 f8a8 d1d6 a8a1 e7e3 f5h3 d6d2 a1e1
+a7a8b -	-5,;17|-5,;a3a8 d5a8|-3,;f5c2 e1e2 a3a8 d5a8 f8a8 e7d6 b2b7 d6d5 b7d5 d1d5
+f5c2 -	-1,;18|-1,;e1e2 a3a8 d5a8 f8a8 e7d6 b2b7 d6d5 b7d5 d1d5 c2b3|-6,;e7e2 a3a8 d5a8 f8a8 d1d6 a8a4 e2e5 b2e5 f4e5 c2f5
+e7b7 -	-165,;16|-165,;b2c3 b7c6|-159,;b2b7 a8b7 c2d1 e1d1 f8e8 d5f3 a3a2 f4f5 e8e3 f5g6
+b2f6 -	-8,;16|-8,;d1c1 c2f5 b7e7 a3a8 d5a8 f8a8 e7f6 g7f6 c1a1 a8a1|-86,;e1e6 f6c3
+d1c1 -	-20,;18|-20,;c2f5 b7e7 f6e7 e1e7 a3a8 d5a8 f8a8 c1c7 a8f8 c7c6|0,;c2d3 b7e7
+a3a8 -	13,;13|13,;c1c2 a8a4 d5c4 f8a8 e1f1 a8a5 c4f7 a4f4 f1f4 f6a1|-79,;d5f7 f8b8
+d5f7 -	-84,;14|-84,;f8b8 b7g2 f6f7 g2c2 a8a2 c2c3 g7g8 c3h3 f7b7 h1g1|-82,;a8b8 b7a7
+a8b8 -	-82,;16|-82,;b7a7 b8a8 a7b7 f8b8 b7g2 c2f5 f7d5 a8a7 g2g5 h7h5|-217,;b7e7 f8f7
+b7a7 -	-112,;16|-112,;b8a8 a7b7 f8b8 b7f3 c2f5 f7d5 a8a5 c1c7 g7h6 c7f7|-17,;g7h6 c1c2
+g7h6 -	-11,;15|-11,;c1c2 b8a8|-66,;f7g8 f8g8 c1c2 f6f4 c2c7 g8h8 c7f7 f4d2 a7e3 d2e3
+f7g8 -	-35,;14|-35,;f8g8 c1c2 f6f4 c2f2 f4g5 a7d4 g8e8 e1f1 g5e7 f2f7|-6,;f6h8 c1c2
+f6h8 -	-19,;14|-19,;c1c2 h8g8 a7d4 b8e8 e1e8 f8e8 d4d6 g8f7 d6d1 f7f5|-48,;a7e7 h8g8
+e1e3 -	-131,;15|-131,;c2f5 g8d5 b8b4 a7e7 h8f6 c1c7 f6e7 e3e7 b4f4 e7h7|-23,;c2e4 e3e4
+c2e4 -	-6,;14|-6,;e3e4 h8g8|-134,;h1g1 e4f5 g8d5 h8b2 c1d1 b2c2 d5f3 b8b2 f3e2 c2c5
+e3e4 -	-9,;17|-9,;h8g8 a7d4 g8b3 e4e3 b3b7 h1g1 b7d7 f4f5 f8f5 e3h3|419,;b8c8 c1c8 f8c8 g8c4 c8c5 h1g2 h8c8 c4e2 c8f5 a7e7
+h8g8 -	-12,;15|-12,;a7d4 g8b3 e4e3 b3b7 h1g1 b7d7 c1e1 b8c8 f4f5 d7f5|-34,;a7e7
+a7e7 -	-50,;13|-50,;g8d5 e7h4 h6g7 c1c7 f8f7 c7f7 g7f7 h4e7 f7g8 e7e6|-32,;f8f5
+f8f7 -	-5,;17|-5,;e7d6 f7f5 e4e3 b8b3 d6e6 g8e6 e3e6 b3b2 c1e1 h6h5|-14,;e7g5 h6g7 g5d5 g8d8 e4e6 b8b6 c1f1 d8d7 d5d4 g7h6
+e7g5 -	-3,;21|-3,;h6g7 g5d5
+h6g7 -	0,;16|0,;g5d5 g8f8 d5d4 g7g8 d4d5|-37,;c1e1
+g5d5 -	-3,;16|-3,;g8f8 d5d4|0,;b8c8 c1c8 g8c8 d5d6 c8c1 h1g2 c1c2 g2f3 c2h2 d6e5
+f7f5 -	-1,;17|-1,;d5d6 g7h6 h1g1 g8b3 c1e1 b8b7 e4e3 b3a4 e3h3 h6g7|-5,;e4e7 g7h6 d5g8 b8g8 c1d1 g8d8 d1d4 d6d5 h1g2 g6g5
+d5c6 -	-65,;15|-65,;g8b3 c6c3|-36,;g7h6 c6d6
+b8b5 -	-10,;15|-10,;c6d6 g7h6|-49,;e4e3 g8b8 c6c3 g7h6 e3h3 f5h5 h3h5 b5h5 c3c8 b8c8
+c1e1 -	-107,;16|-107,;g8d5 c6d5 b5d5 e4e7 f5f7 h1g2 h7h5 e7e4 d5d3 e1e2|-71,;g8b3
+g8b3 -	-66,;14|-66,;h1g1 b3d3 e4e7 g7h6 c6d7 f5g5 f4g5 b5g5 g1f2 d3d4|-113,;c6d6 b3f3
+e4e6 -	-81,;15|-81,;b5d5 e6e3|-74,;b5c5 e6e7 g7h6 c6b7 b3g8 e7e8 g8d5 b7d5 c5d5 e1e7
+f5f4 -	-48,;15|-48,;e6d6 b5c5|-337,;e6e7 g7h6 e7e3 b3d5 c6d5 b5d5 e3h3 d5h5 h3d3 d6d5
+e6d6 -	-41,;14|-41,;b5c5 d6d7|-25,;b5h5 d6d2 g7h6 d2g2 h5f5 g2g3 b3f7 c6c3 g6g5 c3e3
+b5f5 -	0,;17|0,;e1g1 b3e3 d6g6 h7g6 c6g6 g7f8 g6d6 f8e8 d6c6 e8f7|-15,;d6d7 g7h6
+e1g1 -	0,;26|0,;f5f6 d6d7 f6f7 d7f7 b3f7 c6c3 g7h6 c3h3 h6g7|0,;b3e3 d6g6 h7g6 c6g6 g7f8 g6d6 f8e8 d6c6 e8f7 c6d7
+b3e3 -	0,;26|0,;d6g6 h7g6 c6g6 g7f8 g6d6 f8e8 d6c6 e8f7 c6d7 f7f6|0,;d6e6 e3d4 e6d6 d4e5 d6e6
+d6g6 -	0,;36|0,;h7g6 c6g6 g7f8 g6d6 f8e8 d6c6 e8e7 c6c7 e7e6 c7c8|100000,3;g7f8 g6g8 f8e7 g1g7 f5f7 g8e8
+h7g6 -	0,;15|0,;c6g6 g7f8 g6d6 f8e8 d6b8 e8d7 b8b7 d7d8 b7b8|-561,;g1g6 g7f7
+c6g6 -	0,;39|0,;g7f8 g6d6 f8e8 d6c6 e8d8 c6d6|100000,1;g7h8 g6h6
+g7f8 -	0,;12|0,;g6d6 f8e8 d6b8 e8d7 b8b7 d7d6 b7b8 d6d5 b8a8 d5c4|-361,;g6h6 f8e7
+g6d6 -	0,;38|0,;f8e8 d6c6 e8d8 c6d6 d8e8|0,;f8f7 d6d7 f7f6 d7d8 f6f7
+e3e7 Best	0,;29|0,;d6b8 e7e8 g1g8 f8g8 b8e8 g8h7 e8e3 f4f3 e3d4 f3f4|0,;d6h6 f8e8 h6c6 e8f8
+g1g8 Brilliant	0,;32|0,;f8g8 d6e7 f4f1 h1g2 f1f2 g2h3 f2f3 h3g4 f3f4 g4g3|100000,1;f8f7 d6g6
+f8g8 Great	0,;31|0,;d6e7 f4f1 h1g2 f1f2 g2g3 f2f3 g3g4 f3f4 g4h3 f5f7|-100000,7;d6g6 g8f8 g6h6 f8e8 h6g6 e8d7 h2h3 e7e4 g6g2 f4f1
+d6e7 Great	0,;22|0,;f4f1 h1g2 f1f2 g2h3 f2f3 h3h4 f5f6 h2h3 f6h6 h4g5|2,;f5f7 e7e2

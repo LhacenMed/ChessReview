@@ -121,7 +121,8 @@ fun ReviewBoard(open: OpenGame, report: GameReport, side: Boolean?, flipped: Boo
             for (position in listOf(from, to)) if (evalOf(position) == null) known[position.fen] = actions.evaluate(position)
             judged = withContext(Dispatchers.Default) {
                 val earlier = if (on.at > 1) evalOf(on.positions[on.at - 2]) else report.evals.getOrNull(on.base - 1)
-                Verdict(Played(from, to, evalOf(from)!!, evalOf(to)!!, earlier, book = !answer && Openings.isBook(to.fen))).also { it.advice }
+                Verdict(Played(from, to, evalOf(from)!!, evalOf(to)!!, earlier, book = !answer && Openings.isBook(to.fen),
+                    rating = open.game?.ratings?.let { if (from.whiteToMove) it.first else it.second } ?: 0)).also { it.advice }
             }
             if (answer && heard.add(to.fen)) sounds.play(if (judged!!.verdict.bad) Sound.WRONG else Sound.CORRECT)
         } catch (cancelled: CancellationException) {

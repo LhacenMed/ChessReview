@@ -60,10 +60,10 @@ class Reviews(
                 val (game, pgn) = library.game(url) ?: error("This game is no longer on the phone")
                 val parsed = parsePgn(pgn)
                 val made = library.review(url, store.settings.value.depth)?.takeIf { it.second.size == parsed.positions.size }
-                _open.value = OpenGame(url, game, parsed, pgn, library.ratingChange(game, true, ask = false) to library.ratingChange(game, false, ask = false), made?.let { report(parsed.positions, it.second, game.result) }, depth = made?.first)
+                _open.value = OpenGame(url, game, parsed, pgn, library.ratingChange(game, true, ask = false) to library.ratingChange(game, false, ask = false), made?.let { report(parsed.positions, it.second, game.result, ratings = game.ratings) }, depth = made?.first)
                 // Then the verdicts that need Maia-2, which takes a moment more.
                 if (made != null) humans(url, parsed.positions, game).takeIf { it.isNotEmpty() }?.let { humans ->
-                    _open.update { if (it?.url == url && it.depth == made.first) it.copy(report = report(parsed.positions, made.second, game.result, humans)) else it }
+                    _open.update { if (it?.url == url && it.depth == made.first) it.copy(report = report(parsed.positions, made.second, game.result, humans, game.ratings)) else it }
                 }
                 // Not part of this work, which a review cancels: it may have to be asked for.
                 scope.launch {
@@ -87,7 +87,7 @@ class Reviews(
         glancing = scope.launch {
             try {
                 network.ready()
-                val found = report(parsed.positions, reviewer.evaluate(parsed.positions, GLANCE, threadsFor(store.settings.value.power)), game.result)
+                val found = report(parsed.positions, reviewer.evaluate(parsed.positions, GLANCE, threadsFor(store.settings.value.power)), game.result, ratings = game.ratings)
                 change { it.copy(glance = found) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -129,7 +129,7 @@ class Reviews(
                         partial = null
                     }
                 }
-                val report = report(parsed.positions, evals, game.result, humans(open.url, parsed.positions, game))
+                val report = report(parsed.positions, evals, game.result, humans(open.url, parsed.positions, game), game.ratings)
                 ensureActive()
                 change { it.copy(report = report, depth = depth, progress = null) }
             } catch (cancelled: CancellationException) {

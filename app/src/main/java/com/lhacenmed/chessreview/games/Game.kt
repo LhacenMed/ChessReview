@@ -11,6 +11,8 @@ data class Game(
     val accuracy: Pair<Double, Double>? = null, // this app's, once reviewed
 ) {
     val result get() = when (winner) { 'w' -> "1-0"; 'b' -> "0-1"; else -> if (ending == UNFINISHED) "*" else "1/2-1/2" }
+    /** White's and Black's, 0 where it is not known. */
+    val ratings get() = whiteRating to blackRating
     /** From a PGN the user had, so not one of the linked player's, and its players need not be on any platform. */
     val imported get() = url.startsWith(IMPORTED)
     val title get() = "$white – $black $result"

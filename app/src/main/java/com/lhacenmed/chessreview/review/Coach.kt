@@ -134,7 +134,7 @@ private fun more(played: Played, better: Explored?, opening: String?): String = 
     val side = if (white) "White" else "Black"
     listOfNotNull(
         opening?.let { "Opening: $it." },
-        if (loss >= 0.02) "$side’s winning chances went from ${percent(before.eval)} to ${percent(after.eval)}."
+        if (lossUnrated >= 0.02) "$side’s winning chances went from ${percent(before.eval)} to ${percent(after.eval)}."
         else "$side’s winning chances stay at ${percent(after.eval)}.",
         better?.let { "Best was ${line(position, before.lines.first().moves.take(5))}." },
         after.lines.firstOrNull()?.let { "Expected next: ${line(next, it.moves.take(4))}." },

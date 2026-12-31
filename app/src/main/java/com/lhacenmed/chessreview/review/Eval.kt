@@ -19,9 +19,9 @@ data class Eval(val cp: Int, val mate: Int? = null) {
         else -> (if (cp > 0) "+M" else "-M") + mate
     }
 
-    /** How many points the side can expect, 0 to 1, by the usual logistic curve. */
-    fun expected(white: Boolean): Double {
-        val forWhite = if (mate != null) (if (cp > 0) 1.0 else 0.0) else 1 / (1 + exp(-CURVE * cp))
+    /** How many points the side can expect, 0 to 1, by the usual logistic curve; [curve]: how fast they rise. */
+    fun expected(white: Boolean, curve: Double = CURVE): Double {
+        val forWhite = if (mate != null) (if (cp > 0) 1.0 else 0.0) else 1 / (1 + exp(-curve * cp))
         return if (white) forWhite else 1 - forWhite
     }
 
@@ -35,6 +35,10 @@ data class Eval(val cp: Int, val mate: Int? = null) {
         fun mate(moves: Int, byWhite: Boolean) = Eval(if (byWhite) MATE_CP else -MATE_CP, abs(moves))
     }
 }
+
+/** How fast points rise with the evaluation, as Chess.com's verdicts have it for a player of this rating: the weaker the
+ *  player, the less an advantage is worth. Fitted to its verdicts on games rated 660 and 1700, and unrated (0) ones. */
+fun curveFor(rating: Int): Double = if (rating <= 0) 0.0028 else (0.0035 + (rating - 1700) * 0.00000077).coerceIn(0.0025, 0.0037)
 
 /** One of the engine's lines, best first: what it is worth and its moves in UCI. */
 data class PvLine(val eval: Eval, val moves: List<String>)

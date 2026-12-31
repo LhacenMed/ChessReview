@@ -33,21 +33,23 @@ class GameReport(
 }
 
 /** The verdict on every move of a game, from the engine's view of every position in it. humans: Maia-2's view of each
- *  position, for the ratings of the game's players; empty where it is not known. */
-fun report(positions: List<Explored>, seen: List<PositionEval>, result: String, humans: List<Map<String, Float>> = emptyList()): GameReport {
+ *  position, for the ratings of the game's players; empty where it is not known. ratings: White's and Black's, 0 if not known. */
+fun report(positions: List<Explored>, seen: List<PositionEval>, result: String, humans: List<Map<String, Float>> = emptyList(),
+           ratings: Pair<Int, Int> = 0 to 0): GameReport {
     val evals = positions.zip(seen) { position, eval -> over(position) ?: eval } // a review from before may not know the draw
     var opening: String? = null
-    var inBook = true
+    val book = Openings.bookMoves(positions)
     val moves = (1..positions.lastIndex).map { i ->
-        inBook = inBook && Openings.isBook(positions[i].fen)
+        val inBook = i <= book
         if (inBook) Openings.nameOf(positions[i].fen)?.let { opening = it }
-        val played = Played(positions[i - 1], positions[i], evals[i - 1], evals[i], evals.getOrNull(i - 2), inBook, humans.getOrNull(i - 1), humans.getOrNull(i))
+        val played = Played(positions[i - 1], positions[i], evals[i - 1], evals[i], evals.getOrNull(i - 2), inBook, humans.getOrNull(i - 1), humans.getOrNull(i),
+            if (positions[i - 1].whiteToMove) ratings.first else ratings.second)
         ReviewedMove(positions[i], played, classify(played), opening.takeIf { inBook })
     }
     fun side(white: Boolean): SideReport {
         val own = moves.filter { it.played.white == white }
         val accuracy = accuracy(own.map { it.played })
-        return SideReport(accuracy, own.groupingBy { it.verdict }.eachCount(), gameRating(accuracy),
+        return SideReport(accuracy, own.groupingBy { it.verdict.counted }.eachCount(), gameRating(accuracy),
             Skill.entries.associateWith { skill -> skillOf(own.filter { skill in skillsOf(it) }) })
     }
     return GameReport(positions, evals, moves, side(true), side(false), opening, summary(evals.map { it.eval }, result))
@@ -59,7 +61,7 @@ fun report(positions: List<Explored>, seen: List<PositionEval>, result: String, 
  */
 fun accuracy(moves: List<Played>): Double {
     if (moves.isEmpty()) return 100.0
-    val kept = moves.map { exp(-6.86 * it.loss) }.average()
+    val kept = moves.map { exp(-6.86 * it.lossUnrated) }.average()
     // Finding good moves counts for more where the game is open than where it is long decided.
     val open = moves.map { it.before.eval.expected(it.white).let { chance -> 4 * chance * (1 - chance) } }.average()
     return (169.3 * kept + 20.2 * open - 82.3).coerceIn(0.0, 100.0)
@@ -84,7 +86,7 @@ private fun skillsOf(move: ReviewedMove): List<Skill> {
 
 private fun skillOf(moves: List<ReviewedMove>): MoveClass? {
     if (moves.isEmpty()) return null
-    return when (moves.map { it.played.loss }.average()) {
+    return when (moves.map { it.played.lossUnrated }.average()) {
         in 0.0..0.012 -> MoveClass.BEST
         in 0.012..0.03 -> MoveClass.EXCELLENT
         in 0.03..0.065 -> MoveClass.GOOD
