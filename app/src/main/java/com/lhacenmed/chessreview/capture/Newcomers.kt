@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import com.lhacenmed.chessreview.capture.reading.Knowledge
 import com.lhacenmed.chessreview.capture.reading.Picture
+import com.lhacenmed.chessreview.capture.reading.Pieces
 import com.lhacenmed.chessreview.capture.reading.knownBoard
 import com.lhacenmed.chessreview.capture.reading.pieceSet
 import com.lhacenmed.chessreview.platform.PLATFORMS
@@ -19,7 +20,7 @@ private fun newcomers(context: Context) = File(context.filesDir, "reading-more.b
 
 /** All boards and pieces known so far. */
 fun knowledge(context: Context): Knowledge {
-    val own = context.assets.open("reading.bin").use(Knowledge::read)
+    val own = context.assets.open("reading.bin").use(Knowledge::read).let { Knowledge(it.sets, it.boards, it.glyphs, context.assets.open("pieces.bin").use(Pieces::read)) }
     val more = newcomers(context)
     return if (!more.exists()) own else runCatching { own + more.inputStream().use(Knowledge::read) }.getOrElse { more.delete(); own }
 }

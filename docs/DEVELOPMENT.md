@@ -18,7 +18,7 @@ The code is in `app/src/main/java/com/lhacenmed/chessreview/`, in Kotlin and Jet
 
 | Path | What it does |
 | --- | --- |
-| `capture/reading/` | Finding a board on the screen (`BoardFinder`), reading it (`BoardReader`), making a camera's picture of one readable (`Photo`), and the boards and pieces known (`Knowledge`) |
+| `capture/reading/` | Finding a board on the screen (`BoardFinder`), reading it (`BoardReader`), making a camera's picture of one readable (`Photo`), the boards and pieces known (`Knowledge`), and telling pieces that are not (`Pieces`) |
 | `chess/Position.kt` | Read squares to a legal position, castling memory and same-game rule: `position.py` |
 | `chess/Pgn.kt`, `chess/Tree.kt` | A game's PGN to its positions and clocks; a game with its variations, and back to PGN |
 | `engine/` | Stockfish over UCI, and the analyst that has it think about the position on screen |
@@ -64,6 +64,17 @@ Every known set is drawn over the squares and compared with the screen. A square
 is an error, not a guess. Which side is at the bottom comes from the board's coordinates, else from where the armies are;
 the side to move from the highlighted last move. A camera's picture is first straightened, and its colours worked out from
 the pieces themselves.
+
+A board may be stretched, as in a video made to fit, or lack up to 0.4 of its outer squares. When no known set explains
+every square, for its pieces are of another one or arrows, badges or glows lie over them, a small network in
+`app/src/main/assets/pieces.bin` looks at each square. Its answer counts only if it is sure of all 64 and a game can have
+them; else the read fails. `scripts/train-pieces.py` trains it on boards drawn from `reading.bin` and spoilt at random; it
+needs Python with torch, Pillow and numpy.
+
+Reading has to be quick on a phone, so the loops over pixels make no objects, run on all cores, and stop once the outcome is
+settled: a set is given up when it can't be among the best any more, starting from the one that was read last, and the network
+skips squares with nothing on them. The capture button reads while it still watches whether the board moves.
+`app/src/main/baseline-prof.txt` has Android compile all this when the app is installed.
 
 `app/src/main/assets/reading.bin` holds every board and piece set in small, and the shapes of the coordinates. It is made by
 `scripts/build-reading.py`, which needs Python with Pillow and numpy, and takes a folder to keep the downloads in, a folder

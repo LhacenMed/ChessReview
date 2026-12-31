@@ -11,6 +11,7 @@ import android.os.HandlerThread
 import android.os.SystemClock
 import com.lhacenmed.chessreview.capture.reading.RgbImage
 import java.io.Closeable
+import java.nio.ByteOrder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -73,19 +74,15 @@ class FrameSource(projection: MediaProjection, width: Int, height: Int, dpi: Int
 
     private fun toRgb(image: Image): RgbImage {
         val plane = image.planes[0]
-        val buffer = plane.buffer
-        val (rowStride, pixelStride) = plane.rowStride to plane.pixelStride
+        val buffer = plane.buffer.order(ByteOrder.LITTLE_ENDIAN).asIntBuffer() // 0xAABBGGRR each, as RGBA_8888 has 4 bytes a pixel
+        val stride = plane.rowStride / 4
         val (w, h) = image.width to image.height
         val pixels = IntArray(w * h)
-        val row = ByteArray(rowStride)
         for (y in 0 until h) {
-            buffer.position(y * rowStride)
-            buffer.get(row, 0, minOf(rowStride, buffer.remaining()))
-            for (x in 0 until w) {
-                val at = x * pixelStride
-                pixels[y * w + x] = (row[at].toInt() and 0xFF shl 16) or (row[at + 1].toInt() and 0xFF shl 8) or (row[at + 2].toInt() and 0xFF)
-            }
+            buffer.position(y * stride)
+            buffer.get(pixels, y * w, w)
         }
+        for (i in pixels.indices) { val p = pixels[i]; pixels[i] = (p and 0xFF shl 16) or (p and 0xFF00) or (p shr 16 and 0xFF) }
         return RgbImage(w, h, pixels)
     }
 

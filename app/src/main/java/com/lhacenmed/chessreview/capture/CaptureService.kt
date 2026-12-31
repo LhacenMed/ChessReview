@@ -40,7 +40,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val STILL_MS = 300L // no change on screen for this long: nothing is moving
+private const val STILL_MS = 150L // no change on screen for this long: nothing is moving, as that changes each frame
+private const val LIKELY_STILL_MS = 50L // for this long: it is worth reading already
 private const val STILL_ATTEMPTS = 8
 private const val MOVING_ATTEMPTS = 4
 private const val CHANNEL = "capture"
@@ -98,9 +99,7 @@ class CaptureService : Service() {
         scope.launch {
             val outcome = runCatching {
                 val known = knowledge.await()
-                // Only the board must be still, not what is around it.
-                val image = stillScreen { findBoard(it, known) }
-                val reading = if (image == null) movingScreen(known) else withContext(Dispatchers.Default) { read(image, known) }
+                val reading = stillScreen(known)?.await() ?: movingScreen(known)
                 app.session.captured(Capture(reading.squares.map { it.symbol }, reading.squares.map { it.highlighted }, reading.labelsFlipped))
             }
             button.finished(outcome.isSuccess)
@@ -128,15 +127,26 @@ class CaptureService : Service() {
     private suspend fun nextFrame(frames: FrameSource) = frames.frameAfter(frames.frames, STILL_MS) ?: frames.current()
         ?: throw ReadError("The screen could not be captured")
 
-    /** The screen once nothing on the board is moving: a piece caught mid-move is never read. Null if it is never still,
-     *  as what a camera sees. boardOf finds the board in a frame. */
-    private suspend fun stillScreen(boardOf: (RgbImage) -> BoardRect?): RgbImage? = withoutButton { frames ->
-        var frame = nextFrame(frames)
+    /** The position once nothing on the board is moving: a piece caught mid-move is never read. Only the board must be still,
+     *  not what is around it. Null if it is never still, as what a camera sees. It is read while it is still being watched,
+     *  and what was read is dropped if it moves after all. */
+    private suspend fun stillScreen(known: Knowledge): Deferred<Reading>? = withoutButton { frames ->
+        var seen = frames.frames
+        var frame = frames.current() ?: nextFrame(frames)
         repeat(STILL_ATTEMPTS) {
-            val next = frames.frameAfter(frames.frames, STILL_MS) ?: return@withoutButton frame // nothing changed
-            val board = withContext(Dispatchers.Default) { boardOf(frame) } ?: return@withoutButton null
-            if (withContext(Dispatchers.Default) { sameBoard(frame, next, board) }) return@withoutButton next
-            frame = next
+            val board = scope.async(Dispatchers.Default) { findBoard(frame, known) }
+            fun reading(image: RgbImage) = scope.async(Dispatchers.Default) { read(image, known, board.await()) }
+            var early: Deferred<Reading>? = null
+            val next = frames.frameAfter(seen, LIKELY_STILL_MS) ?: run {
+                early = reading(frame)
+                frames.frameAfter(seen, STILL_MS - LIKELY_STILL_MS) ?: return@withoutButton early // nothing changed
+            }
+            val rect = board.await()
+            if (rect != null && withContext(Dispatchers.Default) { sameBoard(frame, next, rect) }) return@withoutButton early ?: reading(frame)
+            early?.cancel()
+            if (rect == null) return@withoutButton null
+            seen = frames.frames // before the frame is taken: one that comes in between is not missed
+            frame = frames.current() ?: next
         }
         null
     }
@@ -150,7 +160,7 @@ class CaptureService : Service() {
             try {
                 val before = last
                 // The pieces stay of the set that they were of.
-                val likely = if (before == null) known else Knowledge(known.sets.filter { it.name == before.set }, known.boards, known.glyphs)
+                val likely = if (before == null) known else Knowledge(known.sets.filter { it.name == before.set }.ifEmpty { known.sets }, known.boards, known.glyphs, known.pieces)
                 val reading = withContext(Dispatchers.Default) { read(frame, likely) }
                 if (before != null && reading.squares.map { it.symbol } == before.squares.map { it.symbol }) return reading
                 last = reading
@@ -163,7 +173,7 @@ class CaptureService : Service() {
 
     private fun sameBoard(a: RgbImage, b: RgbImage, board: BoardRect): Boolean {
         if (a.width != b.width || a.height != b.height) return false
-        for (y in board.y.toInt().coerceAtLeast(0) until (board.y + board.size).toInt().coerceAtMost(a.height)) {
+        for (y in board.y.toInt().coerceAtLeast(0) until (board.y + board.tall).toInt().coerceAtMost(a.height)) {
             for (x in board.x.toInt().coerceAtLeast(0) until (board.x + board.size).toInt().coerceAtMost(a.width)) {
                 if (a.pixels[y * a.width + x] != b.pixels[y * b.width + x]) return false
             }

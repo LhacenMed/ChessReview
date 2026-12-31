@@ -13,6 +13,9 @@ import org.junit.Test
 
 private const val START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR"
 private val knowledge = File("src/main/assets/reading.bin").inputStream().use(Knowledge::read)
+    .let { Knowledge(it.sets, it.boards, it.glyphs, File("src/main/assets/pieces.bin").inputStream().use(Pieces::read)) }
+
+private fun Reading.text() = squares.joinToString("") { "${it.symbol ?: '.'}" }
 
 private fun screenshot(name: String): RgbImage {
     val image = ImageIO.read(BoardReaderTest::class.java.classLoader!!.getResource(name))
@@ -93,11 +96,65 @@ class BoardReaderTest {
     }
 
     @Test
+    fun boardsInPostsAndVideosAreRead() {
+        for ((name, position, marked) in listOf(
+            Triple("arrow-glow", "3rn1Qk/p5pn/1p3p2/P7/2N5/1B4P1/2P1q2P/6K1", listOf(6, 27)),
+            Triple("arrow-badge", "k1n5/8/PP6/3B4/N7/6K1/5P2/7q", listOf(27, 48)),
+            Triple("stretched", "4r1k1/p1q2p2/1p1R2p1/5N2/1P2n1QP/P5P1/5P2/6K1", listOf(14, 22)),
+            Triple("cut", "r3k1nr/1p3pQp/p7/3p4/3Np3/4P3/PqP2PPP/R3KB1R", listOf(17, 35, 49)),
+        )) {
+            val reading = readShown(screenshot("board-$name.jpg"), knowledge)
+            assertEquals(name, position.replace("/", "").replace(Regex("\\d")) { ".".repeat(it.value.toInt()) }, reading.text())
+            assertEquals(name, marked, reading.squares.indices.filter { reading.squares[it].highlighted })
+        }
+    }
+
+    /** Each pixel three times as wide and `tall` times as high, as a video that was made to fit. */
+    private fun stretched(screen: RgbImage, tall: Double): RgbImage {
+        val (width, height) = screen.width * 3 to (screen.height * tall).toInt()
+        return RgbImage(width, height, IntArray(width * height) { screen.pixels[(it / width / tall).toInt() * screen.width + it % width / 3] })
+    }
+
+    @Test
+    fun aStretchedBoardIsRead() {
+        val screen = drawn(knowledge.sets.first { it.name == "Neo" }, knowledge.boards.first { it.name == "Brown" }, 50, 200)
+        for (tall in listOf(2.5, 3.7)) assertEquals("$tall", MIDDLEGAME, readShown(stretched(screen, tall), knowledge).text())
+    }
+
+    @Test
+    fun aBoardCutAtItsEdgesIsRead() {
+        val screen = drawn(knowledge.sets.first { it.name == "Neo" }, knowledge.boards.first { it.name == "Green" }, 50, 100)
+        for (y in 0 until screen.height) for (x in 0 until screen.width) if (x < 55 || y < 105) screen.pixels[y * screen.width + x] = 0
+        assertEquals(MIDDLEGAME, readShown(screen, knowledge).text())
+    }
+
+    @Test
+    fun aSetThatIsNotKnownIsReadWithAnArrowOverIt() {
+        for (name in listOf("cburnett", "Classic", "Neo", "Club")) {
+            val screen = drawn(knowledge.sets.first { it.name == name }, knowledge.boards.first { it.name == "Blue" }, 50, 100)
+            for (i in 0..1100) for (w in -4..4) { // from b6 to f2
+                val at = 50 + 48 + i * 128 / 1100
+                screen.pixels[(100 + 80 + i * 128 / 1100) * screen.width + at + w] = 0xE03030
+            }
+            // Another set of that name would do as well.
+            val others = Knowledge(knowledge.sets.filter { it.name.take(3) != name.take(3) }, knowledge.boards, knowledge.glyphs, knowledge.pieces)
+            assertEquals(name, MIDDLEGAME, readShown(screen, others).text())
+        }
+    }
+
+    @Test
     fun aBoardThatACameraSeesIsRead() {
         for (name in listOf("Endgame Heroes", "Neo", "Alpha")) {
             val screen = drawn(knowledge.sets.first { it.name == name }, knowledge.boards.first { it.name == "Green" }, 50, 100)
             assertEquals(name, MIDDLEGAME, read(photographed(screen), knowledge).squares.joinToString("") { "${it.symbol ?: '.'}" })
         }
+    }
+
+    @Test
+    fun aSetThatIsNotKnownIsReadThroughACamera() {
+        val screen = drawn(knowledge.sets.first { it.name == "cburnett" }, knowledge.boards.first { it.name == "Green" }, 50, 100)
+        val others = Knowledge(knowledge.sets.filter { it.name != "cburnett" }, knowledge.boards, knowledge.glyphs, knowledge.pieces)
+        assertEquals(MIDDLEGAME, read(photographed(screen), others).text())
     }
 
     @Test
@@ -109,8 +166,10 @@ class BoardReaderTest {
     @Test
     fun somethingOverTheBoardIsRefused() {
         val screen = drawn(knowledge.sets.first { it.name == "Neo" }, knowledge.boards.first { it.name == "Green" }, 50, 100)
-        for (y in 170 until 290) for (x in 60 until 250) screen.pixels[y * screen.width + x] = 0x3A3835
-        assertThrows(ReadError::class.java) { read(screen, knowledge) }
+        for (panel in listOf(0x3A3835, 0x000000, 0xFFFFFF)) {
+            for (y in 170 until 290) for (x in 60 until 250) screen.pixels[y * screen.width + x] = panel
+            assertThrows("$panel", ReadError::class.java) { read(screen, knowledge) }
+        }
     }
 
     @Test

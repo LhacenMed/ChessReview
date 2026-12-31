@@ -85,7 +85,7 @@ class Session(private val store: Store, private val analyst: Analyst, private va
 
     private val found = ConcurrentHashMap<String, PositionEval>() // by FEN: the deepest view of each position seen
     private val judging = Dispatchers.Default.limitedParallelism(1)
-    private val judged = HashMap<Pair<String, String>, Pair<List<PositionEval?>, Verdict>>() // by the positions around the move
+    private val judged = HashMap<Triple<String, String, Boolean>, Pair<List<PositionEval?>, Verdict>>() // by the positions around the move, and whether it is book
     private val _verdicts = MutableStateFlow<Map<Int, Verdict>>(emptyMap())
     /** The verdict on every move whose position and the one before it have been looked at, by its place in the tree. */
     val verdicts: StateFlow<Map<Int, Verdict>> = _verdicts
@@ -271,16 +271,17 @@ class Session(private val store: Store, private val analyst: Analyst, private va
         scope.launch(judging) {
             val tree = _state.value.tree
             val nodes = tree?.nodes.orEmpty()
-            val inBook = BooleanArray(nodes.size) { it == 0 }
+            // Book up to the last book position of a line: another order of moves can lead back to one.
+            val inBook = BooleanArray(nodes.size) { nodes[it].position.move != null && Openings.isBook(nodes[it].position.fen) }
+            for (i in nodes.indices.reversed()) if (inBook[i] && nodes[i].parent > 0) inBook[nodes[i].parent] = true
             _verdicts.value = (1..nodes.lastIndex).mapNotNull { i ->
                 val parent = nodes[i].parent
                 val (position, next) = nodes[parent].position to nodes[i].position
-                inBook[i] = inBook[parent] && next.move != null && Openings.isBook(next.fen)
                 if (next.move == null) return@mapNotNull null // the moves before it are not known
                 val before = evalAt(position) ?: return@mapNotNull null
                 val after = evalAt(next) ?: return@mapNotNull null
                 val earlier = nodes.getOrNull(nodes[parent].parent)?.position?.takeIf { position.move != null }?.let(::evalAt)
-                val key = position.fen to next.fen
+                val key = Triple(position.fen, next.fen, inBook[i])
                 val evals = listOf(before, after, earlier)
                 val verdict = judged[key]?.takeIf { (known, _) -> known.zip(evals).all { (a, b) -> a === b } }?.second
                     ?: Verdict(Played(position, next, before, after, earlier, inBook[i])).also { judged[key] = evals to it }

@@ -4,6 +4,7 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 /** A square's side, in the size that everything is compared at. */
@@ -20,21 +21,59 @@ class Sprite(val height: Int, val planes: ByteArray) {
     fun green(i: Int) = at(1, i)
     fun blue(i: Int) = at(2, i)
     fun opacity(i: Int) = at(3, i)
+
+    /** 0xAARRGGBB of each pixel, as they are compared: so one look tells all four. */
+    internal val pixels by lazy(LazyThreadSafetyMode.PUBLICATION) { IntArray(SIDE * height) { (opacity(it) shl 24) or (red(it) shl 16) or (green(it) shl 8) or blue(it) } }
 }
 
 /** sprites: in the order of LETTERS. source: the address of its first picture, as a set may be drawn anew under its name. */
-class PieceSet(val name: String, val source: String, val sprites: List<Sprite>)
+class PieceSet(val name: String, val source: String, val sprites: List<Sprite>) {
+    /** Whether any reaches into the square above. */
+    val tall = sprites.any { it.height > SIDE }
+}
 
 /** squares: the colour of each, from the top left; highlight: of the last move, which lies half over them; picture: the
  *  empty board, red then green then blue, each 8 * GRAIN square. */
 class KnownBoard(val name: String, val source: String, val squares: IntArray, val highlight: Int, val picture: ByteArray)
 
 /** A digit or letter cut to its edges and drawn GLYPH x GLYPH, 0 to 255. aspect: its width for a height of 1. */
-class Glyph(val letter: Char, val aspect: Float, val ink: ByteArray)
+class Glyph(val letter: Char, val aspect: Float, val ink: ByteArray) {
+    private val drawn = arrayOfNulls<Drawn>(GLYPH)
 
-/** What is known of boards before one is seen. */
-class Knowledge(val sets: List<PieceSet>, val boards: List<KnownBoard>, val glyphs: List<Glyph>) {
-    operator fun plus(more: Knowledge) = Knowledge(sets + more.sets, boards + more.boards, glyphs + more.glyphs)
+    /** It at that height, less than GLYPH, kept for the next time. */
+    internal fun drawn(height: Int) = drawn[height] ?: Drawn(this, height).also { drawn[height] = it }
+}
+
+/** A glyph of that height with a border around it, which has to be empty; less its mean. own: the sum of its squares. */
+internal class Drawn(glyph: Glyph, tall: Int) {
+    private val wide = max(1, Math.round(glyph.aspect * tall))
+    val width = wide + 2
+    val height = tall + 2
+    val ink = FloatArray(width * height) { i ->
+        val (x, y) = i % width - 1 to i / width - 1
+        if (x !in 0 until wide || y !in 0 until tall) return@FloatArray 0f
+        var sum = 0; var count = 0
+        for (gy in y * GLYPH / tall..max(y * GLYPH / tall, (y + 1) * GLYPH / tall - 1)) for (gx in x * GLYPH / wide..max(x * GLYPH / wide, (x + 1) * GLYPH / wide - 1)) {
+            sum += glyph.ink[gy * GLYPH + gx].toInt() and 0xFF; count++
+        }
+        sum / (255f * count)
+    }
+    val own: Float
+
+    init {
+        val mean = ink.average().toFloat()
+        var sum = 0f
+        for (i in ink.indices) { ink[i] -= mean; sum += ink[i] * ink[i] }
+        own = sum
+    }
+}
+
+/** What is known of boards before one is seen. pieces: tells those of other sets; null: they are not read. */
+class Knowledge(val sets: List<PieceSet>, val boards: List<KnownBoard>, val glyphs: List<Glyph>, val pieces: Pieces? = null) {
+    /** What the last board was read with. */
+    @Volatile internal var lastSet: PieceSet? = null
+
+    operator fun plus(more: Knowledge) = Knowledge(sets + more.sets, boards + more.boards, glyphs + more.glyphs, pieces)
 
     /** As [read] reads it, but for the glyphs: those are the app's own. */
     fun write(to: OutputStream) = DataOutputStream(to.buffered()).use { out ->

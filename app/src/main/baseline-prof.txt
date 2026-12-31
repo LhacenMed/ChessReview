@@ -1,0 +1,2 @@
+# Compiled when the app is installed: reading a board is all in loops, which are slow until they are.
+HSPLcom/lhacenmed/chessreview/capture/**;->**(**)**

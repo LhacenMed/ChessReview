@@ -83,10 +83,9 @@ internal fun findTilted(image: RgbImage, knowledge: Knowledge): Plane? {
 }
 
 private fun tilted(search: Search): List<Tilted> {
-    search.markNodes()
     search.leaveOutStripes()
     val (width, signs) = search.width to search.signs
-    val rows = Array(search.height) { y -> (0 until width).filter { signs[y * width + it].toInt() != 0 }.toIntArray() }
+    val rows = search.marks
     val used = BooleanArray(signs.size)
     val found = mutableListOf<Tilted>()
     var tries = 0
@@ -96,10 +95,11 @@ private fun tilted(search: Search): List<Tilted> {
         val sign = signs[start].toInt()
         next@ for (y2 in max(0, y - width / 28)..min(rows.size - 1, y + width / 28)) for (x2 in rows[y2]) {
             if (used[start]) break@next
-            val (dx, dy) = x2 - x to y2 - y
+            val dx = x2 - x
+            val dy = y2 - y
             if (dx < SMALLEST || dx > width / 7 || abs(dy) * 4 > dx || signs[y2 * width + x2].toInt() != -sign) continue
             val reach = max(1, dx / 6)
-            if (listOf(1, -1).none { search.near(x - dy * it.toDouble(), y + dx * it.toDouble(), -sign, reach) >= 0 && search.near(x2 - dy * it.toDouble(), y2 + dx * it.toDouble(), sign, reach) >= 0 }) continue
+            if (!search.square(x, y, x2, y2, 1, sign, reach) && !search.square(x, y, x2, y2, -1, sign, reach)) continue
             if (++tries > 4000) return found
             val nodes = followTilted(search, start, dx.toDouble(), dy.toDouble(), sign)
             if (nodes.size < 16) continue
@@ -110,6 +110,13 @@ private fun tilted(search: Search): List<Tilted> {
         }
     }
     return found
+}
+
+/** Whether there is a whole square on the side of those two points that `to` tells. */
+private fun Search.square(x: Int, y: Int, x2: Int, y2: Int, to: Int, sign: Int, reach: Int): Boolean {
+    val dx = (x2 - x) * to.toDouble()
+    val dy = (y2 - y) * to.toDouble()
+    return near(x - dy, y + dx, -sign, reach) >= 0 && near(x2 - dy, y2 + dx, sign, reach) >= 0
 }
 
 /** The points of the grid, each looked for where those beside it say: so the lines may turn and the squares shrink. */
@@ -164,7 +171,7 @@ private fun window(search: Search, nodes: Map<Pair<Int, Int>, Int>): Tilted? {
             val edges = listOf(0.0 to 0.0, 8.0 to 0.0, 0.0 to 8.0, 8.0 to 8.0).map { (x, y) -> moved.at(x, y) }
             val slack = side() / 4
             if (edges.any { (x, y) -> x < -slack || y < -slack || x > search.width + slack || y > search.height + slack }) continue
-            val squares = search.alike(strict = true, moved::at)
+            val squares = search.clearlyAlike { x, y -> moved.at(x, y).let { (px, py) -> search.pixel(px, py) } }
             if (squares > (best?.squares ?: 0)) { best = Tilted(moved, squares, side()); corner = col to row }
         }
         if (best == null) return null
@@ -185,18 +192,19 @@ internal fun straightened(image: RgbImage, plane: Plane, room: Int): RgbImage {
     val size = 10 * room
     val (x0, y0) = plane.at(0.0, 0.0)
     val (x1, y1) = plane.at(8.0, 8.0)
-    val fine = ceil(max(abs(x1 - x0), abs(y1 - y0)) / (8 * room)).toInt().coerceIn(1, 4) // points taken of each pixel, each way
+    val fine = ceil(max(abs(x1 - x0), abs(y1 - y0)) / (8 * room) - 0.1).toInt().coerceIn(1, 4) // points taken of each pixel, each way
     val middle = if (fine > 2) 0.0 else 0.5
     val h = plane.h
+    if (h[6] == 0.0 && h[7] == 0.0 && fine <= 2) return moved(image, h, room, fine)
     val out = IntArray(size * size)
-    for (y in 0 until size) for (x in 0 until size) {
+    rows(size) { y -> for (x in 0 until size) {
         var r = 0.0; var g = 0.0; var b = 0.0
         for (sy in 0 until fine) for (sx in 0 until fine) {
             val u = (x + (sx + .5) / fine) / room - 1
             val v = (y + (sy + .5) / fine) / room - 1
-            val w = h[6] * u + h[7] * v + 1
-            val px = ((h[0] * u + h[1] * v + h[2]) / w - middle).coerceIn(0.0, image.width - 1.001)
-            val py = ((h[3] * u + h[4] * v + h[5]) / w - middle).coerceIn(0.0, image.height - 1.001)
+            val w = 1 / (h[6] * u + h[7] * v + 1)
+            val px = ((h[0] * u + h[1] * v + h[2]) * w - middle).coerceIn(0.0, image.width - 1.001)
+            val py = ((h[3] * u + h[4] * v + h[5]) * w - middle).coerceIn(0.0, image.height - 1.001)
             val at = py.toInt() * image.width + px.toInt()
             if (fine > 2) { // so many that those between the pixels add nothing
                 val p = image.pixels[at]
@@ -205,14 +213,51 @@ internal fun straightened(image: RgbImage, plane: Plane, room: Int): RgbImage {
             }
             val right = px - px.toInt()
             val down = py - py.toInt()
-            for (k in 0..3) {
-                val p = image.pixels[at + k % 2 + k / 2 * image.width]
-                val part = (if (k % 2 == 0) 1 - right else right) * (if (k < 2) 1 - down else down)
-                r += part * (p shr 16 and 0xFF); g += part * (p shr 8 and 0xFF); b += part * (p and 0xFF)
-            }
+            val left = 1 - right
+            val a = image.pixels[at]; val c = image.pixels[at + 1]; val d = image.pixels[at + image.width]; val e = image.pixels[at + image.width + 1]
+            fun mix(shift: Int) = (1 - down) * (left * (a shr shift and 0xFF) + right * (c shr shift and 0xFF)) + down * (left * (d shr shift and 0xFF) + right * (e shr shift and 0xFF))
+            r += mix(16); g += mix(8); b += mix(0)
         }
         val n = fine * fine
         out[y * size + x] = ((r / n).roundToInt() shl 16) or ((g / n).roundToInt() shl 8) or (b / n).roundToInt()
+    } }
+    return RgbImage(size, size, out)
+}
+
+/** The same of a picture that is straight already, only a little off: without a side view, each point is as far from the last
+ *  as that from the one before. In whole numbers, 1 / 65536 of a pixel for the places and 1 / 256 for the colours. */
+private fun moved(image: RgbImage, h: DoubleArray, room: Int, fine: Int): RgbImage {
+    val size = 10 * room
+    val pixels = image.pixels
+    val width = image.width
+    val mostX = ((width - 1.001) * 65536).toInt()
+    val mostY = ((image.height - 1.001) * 65536).toInt()
+    val stepX = (h[0] / room * 65536).roundToInt()
+    val stepY = (h[3] / room * 65536).roundToInt()
+    val out = IntArray(size * size)
+    rows(size) { y ->
+        val sums = IntArray(3 * size)
+        for (s in 0 until fine * fine) {
+            val u = (s % fine + .5) / fine / room - 1
+            val v = (y + (s / fine + .5) / fine) / room - 1
+            var atX = ((h[0] * u + h[1] * v + h[2] - .5) * 65536).roundToInt()
+            var atY = ((h[3] * u + h[4] * v + h[5] - .5) * 65536).roundToInt()
+            for (x in 0 until size) {
+                val px = max(0, min(mostX, atX))
+                val py = max(0, min(mostY, atY))
+                val right = px shr 8 and 0xFF
+                val down = py shr 8 and 0xFF
+                val at = (py shr 16) * width + (px shr 16)
+                val a = pixels[at]; val b = pixels[at + 1]; val c = pixels[at + width]; val d = pixels[at + width + 1]
+                val wa = (256 - right) * (256 - down); val wb = right * (256 - down); val wc = (256 - right) * down; val wd = right * down
+                sums[3 * x] += (wa * (a shr 16 and 0xFF) + wb * (b shr 16 and 0xFF) + wc * (c shr 16 and 0xFF) + wd * (d shr 16 and 0xFF)) shr 8
+                sums[3 * x + 1] += (wa * (a shr 8 and 0xFF) + wb * (b shr 8 and 0xFF) + wc * (c shr 8 and 0xFF) + wd * (d shr 8 and 0xFF)) shr 8
+                sums[3 * x + 2] += (wa * (a and 0xFF) + wb * (b and 0xFF) + wc * (c and 0xFF) + wd * (d and 0xFF)) shr 8
+                atX += stepX; atY += stepY
+            }
+        }
+        val n = 256 * fine * fine
+        for (x in 0 until size) out[y * size + x] = ((sums[3 * x] + n / 2) / n shl 16) or ((sums[3 * x + 1] + n / 2) / n shl 8) or (sums[3 * x + 2] + n / 2) / n
     }
     return RgbImage(size, size, out)
 }
@@ -235,12 +280,15 @@ internal class Tone(private val by: List<DoubleArray>) {
     fun undo(image: RgbImage): RgbImage {
         val room = image.width / 10
         val half = 4.0 * room
-        return RgbImage(image.width, image.height, IntArray(image.pixels.size) { i ->
-            val (x, y) = (i % image.width - room - half) / half to (i / image.width - room - half) / half
+        val out = IntArray(image.pixels.size)
+        rows(image.height) { row -> for (i in row * image.width until (row + 1) * image.width) {
+            val x = (i % image.width - room - half) / half
+            val y = (row - room - half) / half
             var color = 0
             for (c in 0..2) color = (color shl 8) or undone(c, (image.pixels[i] shr 16 - 8 * c and 0xFF).toDouble(), x, y).roundToInt().coerceIn(0, 255)
-            color
-        })
+            out[i] = color
+        } }
+        return RgbImage(image.width, image.height, out)
     }
 
     companion object {
@@ -280,10 +328,12 @@ internal class PhotoRead(val image: RgbImage, val view: View, val match: Match) 
 
 private val NOTHING = Knowledge(emptyList(), emptyList(), emptyList())
 
+/** How much of what is on the board the pieces leave. */
+private fun unexplained(match: Match) = match.off / match.seen.sumOf { it.empty }.coerceAtLeast(1e-6)
+
 /** A photo read with one set. plane: the board in the straightened photo; seen: it as it was; view: in its own colours. */
 internal class Guess(val plane: Plane, val seen: View, val tone: Tone, val view: View, val match: Match) {
-    /** How much of what is on the board the pieces leave unexplained. */
-    val off = match.off / match.seen.sumOf { it.empty }.coerceAtLeast(1e-6)
+    val off = unexplained(match)
 
     private inline fun each(square: Int, use: (sprite: Sprite, i: Int, x: Int, y: Int) -> Unit) {
         val sprite = match.seen[square].symbol?.let { match.set.sprites[LETTERS.indexOf(it)] } ?: return
@@ -303,23 +353,37 @@ internal class Guess(val plane: Plane, val seen: View, val tone: Tone, val view:
         }
     }
 
+    /** How far the piece of that square is from what is there, moved by dx, dy; or more than `most` once it is that. */
+    private fun off(square: Int, dx: Int, dy: Int, most: Int): Int {
+        val sprite = match.set.sprites[LETTERS.indexOf(match.seen[square].symbol!!)]
+        val left = square % 8 * SIDE + dx
+        val top = ABOVE + (square / 8 + 1) * SIDE - sprite.height + dy
+        var off = 0
+        for (row in max(0, view.firstRow - top) until min(sprite.height, ABOVE + BOARD - top)) {
+            for (x in max(0, -left) until min(SIDE, BOARD - left)) {
+                val pixel = sprite.pixels[row * SIDE + x]
+                val opacity = pixel ushr 24
+                if (opacity < 64) continue
+                val at = (top + row) * BOARD + left + x
+                val through = 255 - opacity
+                off += min(MOST, abs(view.red[at] - (pixel shr 16 and 0xFF) - view.groundRed[at] * through / 255) +
+                    abs(view.green[at] - (pixel shr 8 and 0xFF) - view.groundGreen[at] * through / 255) +
+                    abs(view.blue[at] - (pixel and 0xFF) - view.groundBlue[at] * through / 255))
+            }
+            if (off >= most) return off
+        }
+        return off
+    }
+
     /** The plane on which the pieces are right where they are seen: the crossings it came from are all inside the board. */
     fun moved(): Plane {
         val (across, down) = Fit(3) to Fit(3)
         for (square in 0 until 64) {
             if (match.seen[square].symbol == null) continue
-            val (dx, dy) = PLACES.minBy { (dx, dy) ->
-                var off = 0
-                each(square) { sprite, i, x, y ->
-                    val at = (y + dy) * BOARD + x + dx
-                    if (sprite.opacity(i) < 64 || x + dx !in 0 until BOARD || y + dy !in view.firstRow until ABOVE + BOARD) return@each
-                    val through = 255 - sprite.opacity(i)
-                    off += min(MOST, abs(view.red[at] - sprite.red(i) - view.groundRed[at] * through / 255) +
-                        abs(view.green[at] - sprite.green(i) - view.groundGreen[at] * through / 255) +
-                        abs(view.blue[at] - sprite.blue(i) - view.groundBlue[at] * through / 255))
-                }
-                off
-            }
+            var least = Int.MAX_VALUE
+            var dx = 0
+            var dy = 0
+            for ((x, y) in PLACES) { val off = off(square, x, y, least); if (off < least) { least = off; dx = x; dy = y } }
             val of = doubleArrayOf(1.0, square % 8 - 3.5, square / 8 - 3.5)
             across.add(of, dx / SIDE.toDouble()); down.add(of, dy / SIDE.toDouble())
         }
@@ -360,7 +424,7 @@ internal fun matchPhoto(flat: RgbImage, knowledge: Knowledge): Guess {
     val starts = listOf(1.0, 0.75, 0.55, 0.4).flatMap { left ->
         val tone = Tone(white.map { doubleArrayOf(left, it - 250 * left, 0.0, 0.0, 0.0, 0.0, 0.0) })
         val view = seen(tone.undo(small))
-        knowledge.sets.parallelStream().map { Guess(whole, raw, tone, view, match(view, it, 3)) }.collect(Collectors.toList()).sortedBy { it.off }.take(6)
+        closest(view, knowledge.sets, 3, 6, ::unexplained).map { Guess(whole, raw, tone, view, it) }
     }.sortedBy { it.off }.distinctBy { it.match.set }.take(6)
     /** Puts the pieces where they are seen and gives them their colours, in turns. step: as match has it. */
     fun refined(start: Guess, rounds: Int, step: Int): Guess {
@@ -371,16 +435,19 @@ internal fun matchPhoto(flat: RgbImage, knowledge: Knowledge): Guess {
             val there = of(moved, SIDE)
             val tone = now.toned()
             val view = seen(tone.undo(there)).grained(now.match)
-            now = Guess(moved, seen(there), tone, view, match(view, start.match.set, step))
+            now = Guess(moved, seen(there), tone, view, match(view, start.match.set, step, rough = true)!!)
             if (now.off < best.off) best = now
         }
         return best
     }
-    val likeliest = starts.parallelStream().map { refined(it, 4, 2) }.collect(Collectors.toList()).minBy { it.off }
+    // Those that are far behind once they are where they fit are not refined further.
+    val first = starts.parallelStream().map { refined(it, 1, 2) }.collect(Collectors.toList())
+    val behind = first.minOf { it.off } * 1.3
+    val likeliest = first.filter { it.off <= behind }.parallelStream().map { refined(it, 3, 2) }.collect(Collectors.toList()).minBy { it.off }
     val best = refined(likeliest, 3, 1)
     val there = of(best.plane, FINE)
     val view = seen(best.tone.undo(there)).grained(best.match)
-    return Guess(best.plane, seen(there), best.tone, view, match(view, best.match.set, 1))
+    return Guess(best.plane, seen(there), best.tone, view, match(view, best.match.set, 1)!!)
 }
 
 /** The two squares whose colour stands out, as those of the last move do. A single one, or more, tells nothing here. */
@@ -398,7 +465,8 @@ internal fun readPhoto(image: RgbImage, knowledge: Knowledge): Reading {
     val plane = findTilted(image, knowledge) ?: throw ReadError("No whole chessboard found on the screen")
     val flat = straightened(image, plane, FINE)
     val best = matchPhoto(flat, knowledge)
-    val symbols = best.match.seen.map { it.symbol }
-    if (best.match.doubt() != null || best.view.beside() != null || !possible(symbols)) throw ReadError("The board is not clear enough: hold the camera still, straight in front of it")
-    return Reading(best.view.lastMove(symbols).mapIndexed { i, marked -> Square(symbols[i], marked) }, flipped(best.tone.undo(flat), straight(FINE), knowledge) ?: flippedByPlay(symbols), straight(FINE), best.match.set.name)
+    val known = best.match.seen.map { it.symbol }.takeIf { best.match.doubt() == null && possible(it) }
+    val symbols = if (best.view.beside() != null) null else known ?: knowledge.pieces?.let { sure(it.seen(flat, straight(FINE), best.view::bare)) }?.takeUnless(best.view::hidden)
+    if (symbols == null) throw ReadError("The board is not clear enough: hold the camera still, straight in front of it")
+    return Reading(best.view.lastMove(symbols).mapIndexed { i, marked -> Square(symbols[i], marked) }, flipped(best.tone.undo(flat), straight(FINE), knowledge) ?: flippedByPlay(symbols), straight(FINE), if (known == null) "" else best.match.set.name)
 }
